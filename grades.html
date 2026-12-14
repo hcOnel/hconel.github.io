@@ -14,12 +14,12 @@ th, td { border: 1px solid black; padding: 3px 8px; text-align: left; }
 <body>
 
 <hr>
-  
+
 <h2>ATÜ Grades</h2>
 
 <p>Accessing your ATÜ grades requires signing in with your ATÜ student account (eg. #########@ogr.atu.edu.tr).
-  Signing in is secure and uses the Google infrastructure.</p>
-  
+Signing in is secure and uses the Google infrastructure.</p>
+
 <p id="who"></p>
 <div id="signin"></div>
 
@@ -60,7 +60,7 @@ function call(req, done) {
       if (res.wrongAccount) { signOut(); $('who').innerHTML = 'Grades are for @' + DOMAIN + ' accounts only.'; return; }
       done(res);
     })
-    .catch(function () { done({ error: 'Something went wrong. Please try again.' }); });
+    .catch(function (e) { console.error(e); done({ error: 'Something went wrong (connection). Please try again.' }); });
 }
 
 function showSignIn() {
@@ -160,13 +160,12 @@ $('go').onclick = function () {
 };
 
 window.onload = function () {
-  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onSignIn, hd: DOMAIN, auto_select: false });
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onSignIn, auto_select: false });
   showSignIn();
 };
 </script>
 
 <hr>
-
 
 </body>
 </html>
