@@ -11,17 +11,26 @@
   h1 { font-size: 1.3em; margin: 8px; }
   #row { display: flex; flex: 1; min-height: 0; border-top: 1px solid gray; }
 
-  #menu { width: 10em; padding: 8px; border-right: 1px solid gray; overflow-y: auto; }
+  #menu { width: 7.5em; padding: 8px; border-right: 1px solid gray; overflow-y: auto; }
   #menu a { display: block; margin-bottom: 4px; }
   #menu a.sub { padding-left: 1.2em; }
   summary { cursor: pointer; margin-bottom: 4px; }
   iframe { flex: 1; min-width: 0; border: 0; }
+  #menubtn { display: none; margin: 0 8px 8px 8px; }
+
+  @media (max-width: 600px) {
+    #menubtn { display: block; }
+    #row { flex-direction: column; }
+    #menu { display: none; width: auto; border-right: 0; border-bottom: 1px solid gray; }
+    #menu.open { display: block; }
+  }
 </style>
 </head>
 <body>
 <div id="page">
 
 <h1>Hüseyin C. Önel's Personal Webpage</h1>
+<button id="menubtn" onclick="toggleMenu()">Show menu</button>
 
 <div id="row">
 
@@ -39,16 +48,25 @@
 <a href="teaching.html" target="main">Teaching</a>
 <a href="atu.html" target="main" class="sub">ATÜ</a>
 <a href="bookmarks.html" target="main">Bookmarks</a>
-<details>
-<summary>Tools</summary>
-<a href="weekly-cycle.html" target="main" class="sub">Weekly Progress Tracker</a>
-<a href="exam-timer.html" target="main" class="sub">Exam Timer</a>
-</details>
+<a href="tools.html" target="main">Tools</a>
 </div>
 
 <iframe name="main" src="bio.html" title="Main"></iframe>
 
 </div>
 </div>
+
+<script>
+function toggleMenu() {
+  var m = document.getElementById("menu");
+  var open = m.classList.toggle("open");
+  document.getElementById("menubtn").textContent = open ? "Hide menu" : "Show menu";
+}
+document.querySelectorAll("#menu a").forEach(function (a) {
+  a.addEventListener("click", function () {
+    if (document.getElementById("menu").classList.contains("open")) toggleMenu();
+  });
+});
+</script>
 </body>
 </html>
