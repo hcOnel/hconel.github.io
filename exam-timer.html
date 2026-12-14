@@ -7,25 +7,35 @@
 <style>
   html { background: #fff; }
   body { margin: 0; text-align: center; }
-  #setup { display: inline-block; text-align: left; margin-top: 3em; }
+  #setup { display: inline-block; text-align: left; margin-top: 1em; }
   #setup td { padding: 5px 8px; }
   #run { display: none; }
-  #top { width: 92vw; margin: 4vh auto 0; border-collapse: collapse; }
+  #top { width: 90vw; margin: 3vh 5vw 1vh; border-collapse: collapse; }
+  #top .l { text-align: left; }
+  #top .r { text-align: right; }
   #top td { width: 18%; font-size: 4.5vw; vertical-align: bottom; font-variant-numeric: tabular-nums; }
-  #top td#left { width: 64%; font-size: 15vw; line-height: 1; }
-  #top th { font-weight: normal; font-size: 1.7vw; color: #555; }
-  #rule { font-size: 3.2vw; margin-top: 1vh; min-height: 1.3em; }
+  #top td { width: 18%; }
+  #left { font-size: 15vw; line-height: 1; white-space: nowrap; }
+  #top .cap { font-size: 2.4vw; color: #555; }
+  .g { color: #aaa; }
+  #now { display: flex; align-items: center; justify-content: flex-end; margin: 1.5vh 5vw 0; }
+  #clock { width: 13vh; height: 13vh; }
+  #dt { margin-left: 2vw; text-align: right; }
+  #dcap { font-size: 1.5vw; color: #555; }
+  #digital { font-size: 2vw; font-variant-numeric: tabular-nums; }
+  hr { width: 90vw; margin: 3vh auto 0; border: 0; border-top: 1px solid #000; }
+  #rule { font-size: 3.2vw; margin-top: 3vh; min-height: 1.3em; }
   #ext span { display: inline-block; border: 1px solid #000; padding: 2px 10px; margin: 1vh 4px 0; font-size: 2vw; }
   #ext a { margin-left: 10px; cursor: pointer; text-decoration: none; color: #888; }
-  #names, #times { position: relative; height: 4.5vh; margin: 0 5vw; font-size: 2.3vw; }
-  #names { margin-top: 6vh; }
-  #names div, #times div { position: absolute; white-space: nowrap; }
-  #bar { position: relative; height: 9vh; border: 2px solid #000; margin: 0 5vw; }
+  #times { position: relative; height: 5vh; margin: 0 5vw; font-size: 2.3vw; }
+  #times div { position: absolute; top: 1vh; white-space: nowrap; }
+  #bar { position: relative; height: 14vh; border: 2px solid #000; margin: 0 5vw; }
+  .seg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre-line; line-height: 1.1; }
   #fill { position: absolute; left: 0; top: 0; bottom: 0; background: #bbb; }
-  .line { position: absolute; top: -1.2vh; bottom: -1.2vh; border-left: 2px solid #000; }
+  .line { position: absolute; top: 0; bottom: -1.2vh; border-left: 2px solid #000; }
   .now { font-weight: bold; }
-  #ctl { position: fixed; left: 0; right: 0; bottom: 0; padding: 4px; background: #fff; color: #999; font-size: 12px; }
-  #ctl input, #ctl button { font-size: 12px; color: #777; }
+  #ctl { position: fixed; left: 0; right: 0; bottom: 0; padding: 6px; background: #fff; color: #888; font-size: 15px; }
+  #ctl input, #ctl button { font-size: 15px; color: #666; }
   #ctl input { width: 3.5em; }
   #ctl label { margin: 0 10px; }
   body.idle { cursor: none; }
@@ -35,30 +45,31 @@
 </head>
 <body>
 
+<div id="now"><svg id="clock" viewBox="-50 -50 100 100"><circle r="48" fill="none" stroke="#000" stroke-width="1.5"/><g id="ticks"></g><g font-size="15" text-anchor="middle" dominant-baseline="central"><text y="-31">12</text><text x="32">3</text><text y="32">6</text><text x="-32">9</text></g><line id="hh" y2="-26" stroke="#000" stroke-width="3" stroke-linecap="round"/><line id="mh" y2="-38" stroke="#000" stroke-width="2" stroke-linecap="round"/><line id="sh2" y1="8" y2="-42" stroke="#999" stroke-width="0.8"/><circle r="2"/></svg><div id="dt"><div id="dcap">Current time:</div><span id="digital"></span></div></div>
+<hr>
+
 <div id="setup">
 <h2>Exam timer</h2>
 <table>
 <tr><td>Announced start</td><td><select id="sh"></select> : <select id="sm"></select></td></tr>
 <tr><td>Duration</td><td><select id="dh"></select> h <select id="dm"></select> min</td></tr>
-<tr><td>Leave permit</td><td><input id="permit0" type="number" min="0" step="5" value="30" style="width:4em"> min</td></tr>
+<tr><td>No leave</td><td>first <input id="permit0" type="number" min="0" step="5" value="30" style="width:4em"> and last <input id="last0" type="number" min="0" step="5" value="5" style="width:4em"> min</td></tr>
 <tr><td></td><td><button id="go">Start</button></td></tr>
 </table>
 </div>
 
 <div id="run">
 <table id="top">
-<tr><th>Start</th><th>Time left</th><th>End</th></tr>
-<tr><td id="st"></td><td id="left">00:00:00</td><td id="end"></td></tr>
+<tr><td class="l"><div class="cap">Start</div><span id="st"></span></td><td><div class="cap" id="lcap">Time left</div><div id="left"></div></td><td class="r"><div class="cap">End</div><span id="end"></span></td></tr>
 </table>
-<div id="rule"></div>
-<div id="ext"></div>
-<div id="names"></div>
 <div id="bar"><div id="fill"></div></div>
 <div id="times"></div>
+<div id="rule"></div>
+<div id="ext"></div>
 <div id="ctl">
 <label>Started <input id="late" type="number" min="0" value="0"> min late</label>
 <label>Extension <input id="extmin" type="number" min="1" value="10"> min <button id="grant">Grant</button></label>
-<label>Leave permit <input id="permit" type="number" min="0" step="5"> min</label>
+<label>No leave first <input id="permit" type="number" min="0" step="5"> and last <input id="last" type="number" min="0" step="5"> min</label>
 <button id="fs">Fullscreen</button>
 <button id="back">Setup</button>
 </div>
@@ -128,18 +139,22 @@ function tick() {
   var now = Date.now();
   var a = S.start + S.late * MIN;
   var e = endTime();
-  var p2 = Math.max(a, e - 5 * MIN);
+  var p2 = Math.max(a, e - S.last * MIN);
   var p1 = Math.min(p2, Math.max(a, S.start + S.permit * MIN));
 
-  var left = Math.max(0, Math.ceil((Math.min(e - now, e - a)) / 1000));
-  $("left").textContent = pad(Math.floor(left / 3600)) + ":" + pad(Math.floor(left / 60) % 60) + ":" + pad(left % 60);
+  var before = now < a;
+  var left = Math.max(0, Math.ceil((before ? a - now : e - now) / 1000));
+  var hh = pad(Math.floor(left / 3600)), mm = pad(Math.floor(left / 60) % 60), ss = pad(left % 60);
+  var big = left >= 3600;
+  $("lcap").textContent = before ? "Starts in" : "Time left";
+  $("left").innerHTML = (before ? "-" : "") + '<span class="' + (big ? "" : "g") + '">' + hh + ':</span>' + mm + '<span class="' + (big ? "g" : "") + '">:' + ss + "</span>";
   $("st").textContent = clock(a);
   $("end").textContent = clock(e);
 
   var phase, rule;
   if (now < a) { phase = 0; rule = "Starts " + clock(a); }
   else if (now < p1) { phase = 1; rule = "No leaving until " + clock(p1); }
-  else if (now < p2) { phase = 2; rule = "No joining. Leaving allowed until " + clock(p2); }
+  else if (now < p2) { phase = 2; rule = [S.permit ? "No joining." : "", S.last ? "Leaving allowed until " + clock(p2) : ""].join(" ").trim(); }
   else if (now < e) { phase = 3; rule = "No leaving"; }
   else { phase = 4; rule = "Time is up"; }
   $("rule").textContent = rule;
@@ -147,7 +162,21 @@ function tick() {
   var x1 = pos(p1, a, e), x2 = pos(p2, a, e);
   $("fill").style.width = pos(now, a, e) + "%";
   var bar = $("bar");
-  Array.prototype.slice.call(bar.querySelectorAll(".line")).forEach(function (l) { bar.removeChild(l); });
+  Array.prototype.slice.call(bar.querySelectorAll(".line, .seg")).forEach(function (l) { bar.removeChild(l); });
+  [
+    { text: "No\nleave", from: 0, to: x1, on: phase == 1 },
+    { text: "No\njoin", from: x1, to: x2, on: phase == 2, hide: !S.permit },
+    { text: "No\nleave", from: x2, to: 100, on: phase == 3, hide: !S.last }
+  ].forEach(function (g) {
+    if (g.hide || g.to - g.from <= 0) return;
+    var d = document.createElement("div");
+    d.className = "seg" + (g.on ? " now" : "");
+    d.textContent = g.text;
+    d.style.left = g.from + "%";
+    d.style.width = (g.to - g.from) + "%";
+    d.style.fontSize = Math.min(window.innerWidth * 0.025, bar.clientWidth * (g.to - g.from) / 100 / 3) + "px";
+    bar.appendChild(d);
+  });
   [x1, x2].forEach(function (x) {
     if (x <= 0 || x >= 100) return;
     var l = document.createElement("div");
@@ -156,15 +185,9 @@ function tick() {
     bar.appendChild(l);
   });
 
-  place($("names"), [
-    { text: "No leaving", at: 0, align: "left", hide: x1 <= 0, cls: phase == 1 ? "now" : "" },
-    { text: "No joining", at: (x1 + x2) / 2, hide: x2 - x1 <= 0, cls: phase == 2 ? "now" : "" },
-    { text: "No leaving", at: 100, align: "right", cls: phase == 3 ? "now" : "" }
-  ]);
   place($("times"), [
-    { text: clock(a), at: 0, align: "left" },
     { text: clock(p1), at: x1, hide: x1 <= 0 || x1 >= x2 },
-    { text: clock(p2), at: x2, align: "right", hide: x2 <= 0 }
+    { text: clock(p2), at: x2, hide: x2 <= 0 || x2 >= 100 }
   ]);
 }
 
@@ -179,6 +202,7 @@ function show() {
   $("run").style.display = "block";
   $("late").value = S.late;
   $("permit").value = S.permit;
+  $("last").value = S.last;
   drawExt();
   tick();
   wake();
@@ -196,13 +220,14 @@ $("go").onclick = function () {
   d.setHours(+$("sh").value, +$("sm").value, 0, 0);
   if (d.getTime() - Date.now() > 12 * 60 * MIN) d.setDate(d.getDate() - 1);
   if (Date.now() - d.getTime() > 12 * 60 * MIN) d.setDate(d.getDate() + 1);
-  S = { start: d.getTime(), dur: +$("dh").value * 60 + +$("dm").value, permit: num($("permit0")), late: 0, ext: [] };
+  S = { start: d.getTime(), dur: +$("dh").value * 60 + +$("dm").value, permit: num($("permit0")), last: num($("last0")), late: 0, ext: [] };
   save();
   show();
 };
 
 $("late").oninput = function () { S.late = num(this); save(); tick(); };
 $("permit").oninput = function () { S.permit = num(this); save(); tick(); };
+$("last").oninput = function () { S.last = num(this); save(); tick(); };
 $("grant").onclick = function () {
   var m = num($("extmin"));
   if (m > 0) { S.ext.push(m); save(); drawExt(); tick(); }
@@ -218,6 +243,7 @@ $("back").onclick = function () {
   $("dh").value = Math.min(6, Math.floor(S.dur / 60));
   $("dm").value = S.dur % 60;
   $("permit0").value = S.permit;
+  $("last0").value = S.last;
   S = null;
   localStorage.removeItem("examTimer");
   if (lock) { lock.release(); lock = null; }
@@ -232,10 +258,29 @@ document.addEventListener("visibilitychange", wake);
 
 try {
   var saved = JSON.parse(localStorage.getItem("examTimer"));
-  if (saved && saved.start && Date.now() < saved.start + 12 * 60 * MIN) { S = saved; show(); }
+  if (saved && saved.start && saved.last != null && Date.now() < saved.start + 12 * 60 * MIN) { S = saved; show(); }
 } catch (err) {}
 
-setInterval(tick, 250);
+(function () {
+  var t = "";
+  for (var i = 0; i < 60; i++) {
+    var k = i % 5 == 0;
+    t += '<line y1="-48" y2="' + (k ? -41 : -45) + '" stroke="#000" stroke-width="' + (k ? 1.5 : 0.5) + '" transform="rotate(' + i * 6 + ')"/>';
+  }
+  $("ticks").innerHTML = t;
+})();
+
+function hands() {
+  var d = new Date();
+  var sec = d.getSeconds(), min = d.getMinutes() + sec / 60, hr = d.getHours() % 12 + min / 60;
+  $("hh").setAttribute("transform", "rotate(" + hr * 30 + ")");
+  $("mh").setAttribute("transform", "rotate(" + min * 6 + ")");
+  $("sh2").setAttribute("transform", "rotate(" + sec * 6 + ")");
+  $("digital").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(sec);
+}
+
+hands();
+setInterval(function () { tick(); hands(); }, 250);
 </script>
 
 </body>
