@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam timer</title>
+<style>
+  body { margin: 0; text-align: center; }
+  #setup { display: inline-block; text-align: left; margin-top: 3em; }
+  #setup td { padding: 5px 8px; }
+  #run { display: none; }
+  #top { width: 92vw; margin: 4vh auto 0; border-collapse: collapse; }
+  #top td { width: 18%; font-size: 4.5vw; vertical-align: bottom; font-variant-numeric: tabular-nums; }
+  #top td#left { width: 64%; font-size: 15vw; line-height: 1; }
+  #top th { font-weight: normal; font-size: 1.7vw; color: #555; }
+  #rule { font-size: 3.2vw; margin-top: 1vh; min-height: 1.3em; }
+  #ext span { display: inline-block; border: 1px solid #000; padding: 2px 10px; margin: 1vh 4px 0; font-size: 2vw; }
+  #ext a { margin-left: 10px; cursor: pointer; text-decoration: none; color: #888; }
+  #names, #times { position: relative; height: 4.5vh; margin: 0 5vw; font-size: 2.3vw; }
+  #names { margin-top: 6vh; }
+  #names div, #times div { position: absolute; white-space: nowrap; }
+  #bar { position: relative; height: 9vh; border: 2px solid #000; margin: 0 5vw; }
+  #fill { position: absolute; left: 0; top: 0; bottom: 0; background: #bbb; }
+  .line { position: absolute; top: -1.2vh; bottom: -1.2vh; border-left: 2px solid #000; }
+  .now { font-weight: bold; }
+  #ctl { position: fixed; left: 0; right: 0; bottom: 0; padding: 4px; background: #fff; color: #999; font-size: 12px; }
+  #ctl input, #ctl button { font-size: 12px; color: #777; }
+  #ctl input { width: 3.5em; }
+  #ctl label { margin: 0 10px; }
+  body.idle { cursor: none; }
+  body.idle #ext a { visibility: hidden; }
+  body.idle #ctl:not(:focus-within) { display: none; }
+</style>
+</head>
+<body>
+
+<div id="setup">
+<h2>Exam timer</h2>
+<table>
+<tr><td>Announced start</td><td><select id="sh"></select> : <select id="sm"></select></td></tr>
+<tr><td>Duration</td><td><select id="dh"></select> h <select id="dm"></select> min</td></tr>
+<tr><td>Leave permit</td><td><input id="permit0" type="number" min="0" step="5" value="30" style="width:4em"> min</td></tr>
+<tr><td></td><td><button id="go">Start</button></td></tr>
+</table>
+</div>
+
+<div id="run">
+<table id="top">
+<tr><th>Start</th><th>Time left</th><th>End</th></tr>
+<tr><td id="st"></td><td id="left">00:00:00</td><td id="end"></td></tr>
+</table>
+<div id="rule"></div>
+<div id="ext"></div>
+<div id="names"></div>
+<div id="bar"><div id="fill"></div></div>
+<div id="times"></div>
+<div id="ctl">
+<label>Started <input id="late" type="number" min="0" value="0"> min late</label>
+<label>Extension <input id="extmin" type="number" min="1" value="10"> min <button id="grant">Grant</button></label>
+<label>Leave permit <input id="permit" type="number" min="0" step="5"> min</label>
+<button id="fs">Fullscreen</button>
+<button id="back">Setup</button>
+</div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var MIN = 60000;
+var S = null;
+var lock = null;
+var idleTimer = null;
+
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function clock(t) { var d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function fill(sel, max, step, val) {
+  for (var i = 0; i <= max; i += step) sel.add(new Option(pad(i), i));
+  sel.value = val;
+}
+
+var now0 = new Date();
+fill($("sh"), 23, 1, now0.getHours());
+fill($("sm"), 55, 5, Math.floor(now0.getMinutes() / 5) * 5);
+fill($("dh"), 6, 1, 1);
+fill($("dm"), 55, 5, 30);
+
+function save() { localStorage.setItem("examTimer", JSON.stringify(S)); }
+function num(el) { var v = parseInt(el.value, 10); return isNaN(v) || v < 0 ? 0 : v; }
+
+function endTime() {
+  var e = S.start + (S.late + S.dur) * MIN;
+  S.ext.forEach(function (x) { e += x * MIN; });
+  return e;
+}
+
+function pos(t, a, b) { return Math.max(0, Math.min(100, (t - a) / (b - a) * 100)); }
+
+function drawExt() {
+  var box = $("ext");
+  box.innerHTML = "";
+  S.ext.forEach(function (x, i) {
+    var s = document.createElement("span");
+    s.textContent = "Extension +" + x + " min";
+    var a = document.createElement("a");
+    a.textContent = "×";
+    a.onclick = function () { S.ext.splice(i, 1); save(); drawExt(); tick(); };
+    s.appendChild(a);
+    box.appendChild(s);
+  });
+}
+
+function place(box, items) {
+  box.innerHTML = "";
+  items.forEach(function (it) {
+    if (it.hide) return;
+    var d = document.createElement("div");
+    d.textContent = it.text;
+    if (it.cls) d.className = it.cls;
+    if (it.align == "left") d.style.left = it.at + "%";
+    else if (it.align == "right") d.style.right = (100 - it.at) + "%";
+    else { d.style.left = it.at + "%"; d.style.transform = "translateX(-50%)"; }
+    box.appendChild(d);
+  });
+}
+
+function tick() {
+  if (!S) return;
+  var now = Date.now();
+  var a = S.start + S.late * MIN;
+  var e = endTime();
+  var p2 = Math.max(a, e - 5 * MIN);
+  var p1 = Math.min(p2, Math.max(a, S.start + S.permit * MIN));
+
+  var left = Math.max(0, Math.ceil((Math.min(e - now, e - a)) / 1000));
+  $("left").textContent = pad(Math.floor(left / 3600)) + ":" + pad(Math.floor(left / 60) % 60) + ":" + pad(left % 60);
+  $("st").textContent = clock(a);
+  $("end").textContent = clock(e);
+
+  var phase, rule;
+  if (now < a) { phase = 0; rule = "Starts " + clock(a); }
+  else if (now < p1) { phase = 1; rule = "No leaving until " + clock(p1); }
+  else if (now < p2) { phase = 2; rule = "No joining. Leaving allowed until " + clock(p2); }
+  else if (now < e) { phase = 3; rule = "No leaving"; }
+  else { phase = 4; rule = "Time is up"; }
+  $("rule").textContent = rule;
+
+  var x1 = pos(p1, a, e), x2 = pos(p2, a, e);
+  $("fill").style.width = pos(now, a, e) + "%";
+  var bar = $("bar");
+  Array.prototype.slice.call(bar.querySelectorAll(".line")).forEach(function (l) { bar.removeChild(l); });
+  [x1, x2].forEach(function (x) {
+    if (x <= 0 || x >= 100) return;
+    var l = document.createElement("div");
+    l.className = "line";
+    l.style.left = x + "%";
+    bar.appendChild(l);
+  });
+
+  place($("names"), [
+    { text: "No leaving", at: 0, align: "left", hide: x1 <= 0, cls: phase == 1 ? "now" : "" },
+    { text: "No joining", at: (x1 + x2) / 2, hide: x2 - x1 <= 0, cls: phase == 2 ? "now" : "" },
+    { text: "No leaving", at: 100, align: "right", cls: phase == 3 ? "now" : "" }
+  ]);
+  place($("times"), [
+    { text: clock(a), at: 0, align: "left" },
+    { text: clock(p1), at: x1, hide: x1 <= 0 || x1 >= x2 },
+    { text: clock(p2), at: x2, align: "right", hide: x2 <= 0 }
+  ]);
+}
+
+function wake() {
+  if (S && navigator.wakeLock && document.visibilityState == "visible") {
+    navigator.wakeLock.request("screen").then(function (l) { lock = l; }).catch(function () {});
+  }
+}
+
+function show() {
+  $("setup").style.display = "none";
+  $("run").style.display = "block";
+  $("late").value = S.late;
+  $("permit").value = S.permit;
+  drawExt();
+  tick();
+  wake();
+  poke();
+}
+
+function poke() {
+  document.body.classList.remove("idle");
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(function () { if (S) document.body.classList.add("idle"); }, 3000);
+}
+
+$("go").onclick = function () {
+  var d = new Date();
+  d.setHours(+$("sh").value, +$("sm").value, 0, 0);
+  if (d.getTime() - Date.now() > 12 * 60 * MIN) d.setDate(d.getDate() - 1);
+  if (Date.now() - d.getTime() > 12 * 60 * MIN) d.setDate(d.getDate() + 1);
+  S = { start: d.getTime(), dur: +$("dh").value * 60 + +$("dm").value, permit: num($("permit0")), late: 0, ext: [] };
+  save();
+  show();
+};
+
+$("late").oninput = function () { S.late = num(this); save(); tick(); };
+$("permit").oninput = function () { S.permit = num(this); save(); tick(); };
+$("grant").onclick = function () {
+  var m = num($("extmin"));
+  if (m > 0) { S.ext.push(m); save(); drawExt(); tick(); }
+};
+$("fs").onclick = function () {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen();
+};
+$("back").onclick = function () {
+  var d = new Date(S.start);
+  $("sh").value = d.getHours();
+  $("sm").value = d.getMinutes() - d.getMinutes() % 5;
+  $("dh").value = Math.min(6, Math.floor(S.dur / 60));
+  $("dm").value = S.dur % 60;
+  $("permit0").value = S.permit;
+  S = null;
+  localStorage.removeItem("examTimer");
+  if (lock) { lock.release(); lock = null; }
+  document.body.classList.remove("idle");
+  $("run").style.display = "none";
+  $("setup").style.display = "inline-block";
+};
+
+document.addEventListener("mousemove", poke);
+document.addEventListener("keydown", poke);
+document.addEventListener("visibilitychange", wake);
+
+try {
+  var saved = JSON.parse(localStorage.getItem("examTimer"));
+  if (saved && saved.start && Date.now() < saved.start + 12 * 60 * MIN) { S = saved; show(); }
+} catch (err) {}
+
+setInterval(tick, 250);
+</script>
+
+</body>
+</html>
