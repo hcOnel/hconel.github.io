@@ -1,9 +1,45 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Home Page</title>
+<style>
+  /* Page fills the screen: menu on top, frame below it. */
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  #menu { padding: 6px 8px; }
+  #menu hr { margin: 6px 0 0 0; }
+  iframe { flex: 1; width: 100%; border: 0; }
+</style>
+</head>
 <body>
 
-<h1>My First Heading</h1>
-<p>My first paragraph.</p>
+<!-- ============================================================
+     TOP MENU  (this is the only place the menu is written)
+
+     To add a menu item, copy one line like this:
+        <a href="bio.html" target="main">Bio</a> |
+     change the file name and the word, and save.
+     target="main" makes the page open in the frame below.
+     ============================================================ -->
+<div id="menu">
+<a href="bio.html" target="main">Bio</a> |
+<a href="activity.html" target="main">Activity</a> |
+<a href="publications.html" target="main">Publications</a> |
+<a href="projects.html" target="main">Projects</a> |
+<a href="teaching.html" target="main">Teaching</a>
+  (<a href="atu.html" target="main">ATÜ</a>) |
+<a href="bookmarks.html" target="main">Bookmarks</a> |
+<a href="tools.html" target="main">Tools</a>
+<hr>
+</div>
+<!-- ================= END OF TOP MENU ================= -->
+
+
+<!-- MAIN FRAME: the clicked page shows here.
+     src="bio.html" is the page shown first. -->
+<iframe name="main" src="bio.html" title="Main"></iframe>
 
 </body>
 </html>
