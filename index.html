@@ -5,58 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hüseyin C. Önel's Personal Webpage</title>
 <style>
-  /* The page fills the screen, but never gets wider than 640px.
-     On a PC it sits in the middle. To change the limit, edit 640px. */
   html, body { height: 100%; margin: 0; }
   #page { display: flex; flex-direction: column; max-width: 640px;
           margin: 0 auto; height: 100vh; height: 100dvh; }
   h1 { font-size: 1.3em; margin: 8px; }
   #row { display: flex; flex: 1; min-height: 0; border-top: 1px solid gray; }
 
-  /* Left menu: one link per line. */
   #menu { width: 7.5em; padding: 8px; border-right: 1px solid gray; }
   #menu a { display: block; margin-bottom: 4px; }
-  #menu a.sub { padding-left: 1.2em; }   /* indented sub-item */
-
-  /* Main frame: the clicked page shows here. */
+  #menu a.sub { padding-left: 1.2em; }
   iframe { flex: 1; min-width: 0; border: 0; }
 </style>
 </head>
 <body>
 <div id="page">
 
-<!-- PAGE TITLE (shown at the top of every page) -->
 <h1>Hüseyin C. Önel's Personal Webpage</h1>
 
 <div id="row">
 
-<!-- ============================================================
-     LEFT MENU  (this is the only place the menu is written)
-
-     To add a menu item, copy one line like this:
-        <a href="bio.html" target="main">Bio</a>
-     change the file name and the word, and save.
-     For an indented sub-item, add class="sub", like ATÜ below.
-     target="main" makes the page open in the frame.
-     target="_blank" opens it in a new tab instead.
-     ============================================================ -->
+<!-- menu -->
 <div id="menu">
 <a href="bio.html" target="main">Bio</a>
 <a href="activity.html" target="main">Activity</a>
 <a href="publications.html" target="main">Publications</a>
 <a href="projects.html" target="main">Projects</a>
 <a href="teaching.html" target="main">Teaching</a>
-<!-- ATÜ opens the grades page in a new tab (target="_blank"),
-     because Google sign-in does not work well inside a frame. -->
-<a href="https://script.google.com/a/atu.edu.tr/macros/s/AKfycbwq8X43EBRpcvajc4uQ_PuszDBX5Bmt9lvAJaO20LsAX5O1AHk9CkCnorwdJlOQ5EU3qA/exec" target="_blank" class="sub">ATÜ</a>
+<a href="atu.html" target="main" class="sub">ATÜ</a>
 <a href="bookmarks.html" target="main">Bookmarks</a>
 <a href="tools.html" target="main">Tools</a>
 </div>
-<!-- ================= END OF LEFT MENU ================= -->
 
-
-<!-- MAIN FRAME: the clicked page shows here.
-     src="bio.html" is the page shown first. -->
 <iframe name="main" src="bio.html" title="Main"></iframe>
 
 </div>
