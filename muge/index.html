@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Müge Anlı ile Tatlı Sert</title>
+<style>
+body { margin: 0; }
+#side { position: fixed; top: 0; left: 0; bottom: 0; width: 150px; overflow-y: auto; border-right: 1px solid #999; padding: 8px; }
+#side a { display: block; padding: 2px 0; }
+#side a.on { font-weight: bold; color: black; text-decoration: none; }
+#main { margin-left: 175px; padding: 8px; }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px 12px; }
+#grid a { color: black; text-decoration: none; }
+#grid img, #grid .noimg { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #ddd; }
+#grid a:hover span { text-decoration: underline; }
+@media (max-width: 600px) {
+  #side { position: static; width: auto; border-right: none; border-bottom: 1px solid #999; }
+  #side a { display: inline; margin-right: 10px; }
+  #main { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<div id="side"><b>Sezon</b></div>
+<div id="main">
+<h2 id="title">Müge Anlı ile Tatlı Sert</h2>
+<div id="grid"></div>
+<p id="more"></p>
+</div>
+<script>
+var AYLAR = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+var GUNLER = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+var STEP = 24;
+var seasons = {}, list = [], shown = 0;
+
+function seasonOf(d) {
+  var y = +d.slice(0, 4), m = +d.slice(5, 7);
+  return m >= 8 ? y : y - 1;
+}
+
+function label(d) {
+  var t = new Date(d + "T12:00:00");
+  return t.getDate() + " " + AYLAR[t.getMonth()] + " " + t.getFullYear() + ", " + GUNLER[t.getDay()];
+}
+
+function addMore() {
+  var grid = document.getElementById("grid");
+  var end = Math.min(shown + STEP, list.length);
+  for (; shown < end; shown++) {
+    var e = list[shown];
+    var a = document.createElement("a");
+    a.href = "https://www.atv.com.tr/muge-anli-ile-tatli-sert/" + e.id + "-bolum/izle";
+    a.target = "_blank";
+    a.rel = "noopener";
+    var pic;
+    if (e.img) {
+      pic = document.createElement("img");
+      pic.src = e.img;
+      pic.loading = "lazy";
+      pic.alt = "";
+      pic.referrerPolicy = "no-referrer";
+      pic.onerror = function () {
+        var g = document.createElement("div");
+        g.className = "noimg";
+        this.parentNode.replaceChild(g, this);
+      };
+    } else {
+      pic = document.createElement("div");
+      pic.className = "noimg";
+    }
+    var s = document.createElement("span");
+    s.textContent = label(e.d);
+    a.appendChild(pic);
+    a.appendChild(s);
+    grid.appendChild(a);
+  }
+  watcher.unobserve(more);
+  watcher.observe(more);
+}
+
+function show(y) {
+  list = seasons[y] || [];
+  shown = 0;
+  document.getElementById("grid").innerHTML = "";
+  document.getElementById("title").textContent = "Müge Anlı ile Tatlı Sert, " + y + "–" + (y + 1);
+  var links = document.querySelectorAll("#side a");
+  for (var i = 0; i < links.length; i++) links[i].className = (+links[i].dataset.y === y) ? "on" : "";
+  location.hash = y;
+  addMore();
+  window.scrollTo(0, 0);
+}
+
+var more = document.getElementById("more");
+var watcher = new IntersectionObserver(function (es) {
+  if (es[0].isIntersecting && shown < list.length) addMore();
+}, { rootMargin: "600px" });
+
+fetch("episodes.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (data) {
+  data.episodes.forEach(function (e) {
+    var y = seasonOf(e.d);
+    (seasons[y] = seasons[y] || []).push(e);
+  });
+  var years = Object.keys(seasons).map(Number).sort(function (a, b) { return b - a; });
+  var side = document.getElementById("side");
+  years.forEach(function (y) {
+    seasons[y].sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : b.id - a.id; });
+    var a = document.createElement("a");
+    a.href = "#" + y;
+    a.dataset.y = y;
+    a.textContent = y + "–" + (y + 1);
+    a.onclick = function (ev) { ev.preventDefault(); show(y); };
+    side.appendChild(a);
+  });
+  var want = +location.hash.slice(1);
+  if (years.length) show(seasons[want] ? want : years[0]);
+});
+</script>
+</body>
+</html>
