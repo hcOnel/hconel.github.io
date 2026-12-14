@@ -1,46 +1,32 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Weekly Cycle Progress</title>
 <style>
-  body { font-family: system-ui, sans-serif; background: #f4f5f7; color: #222;
-         display: flex; justify-content: center; padding: 40px 16px; margin: 0; }
-  .card { background: #fff; border-radius: 12px; padding: 28px; width: 100%; max-width: 520px;
-          box-shadow: 0 2px 12px rgba(0,0,0,.08); }
-  h1 { font-size: 1.3rem; margin: 0 0 20px; }
-  .controls { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
-  label { display: flex; flex-direction: column; font-size: .85rem; color: #555; gap: 4px; }
-  select { font-size: 1rem; padding: 6px 10px; border-radius: 6px; border: 1px solid #ccc; }
-  .bar { height: 28px; background: #e3e6ea; border-radius: 14px; overflow: hidden; }
-  .fill { height: 100%; width: 0; background: linear-gradient(90deg, #3b82f6, #2563eb);
-          transition: width .5s linear; }
-  .pct { font-size: 2.4rem; font-weight: 700; margin: 16px 0 4px; font-variant-numeric: tabular-nums; }
-  .info { font-size: .9rem; color: #555; line-height: 1.7; font-variant-numeric: tabular-nums; }
+  #bar { border: 1px solid black; height: 1.2em; max-width: 400px; }
+  #fill { height: 100%; width: 0; background: gray; }
 </style>
 </head>
 <body>
-<div class="card">
-  <h1>Weekly cycle progress</h1>
 
-  <div class="controls">
-    <label>Cycle starts on
-      <select id="day"></select>
-    </label>
-    <label>at
-      <select id="hour"></select>
-    </label>
-  </div>
+<h2>Weekly Cycle Progress</h2>
 
-  <div class="bar"><div class="fill" id="fill"></div></div>
-  <div class="pct" id="pct">0.00%</div>
-  <div class="info" id="info"></div>
-</div>
+<p>
+Cycle starts on <select id="day"></select>
+at <select id="hour"></select>
+</p>
+
+<div id="bar"><div id="fill"></div></div>
+
+<p><b id="pct">0.00%</b></p>
+
+<p id="info"></p>
 
 <script>
   const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-  const ORDER = [1,2,3,4,5,6,0]; // show Monday first in the menu
+  const ORDER = [1,2,3,4,5,6,0];
 
   const daySel = document.getElementById('day');
   const hourSel = document.getElementById('hour');
@@ -48,7 +34,6 @@
   ORDER.forEach(d => daySel.add(new Option(DAYS[d], d)));
   for (let h = 0; h < 24; h++) hourSel.add(new Option(String(h).padStart(2,'0') + ':00', h));
 
-  // defaults: Wednesday 10:00, or last saved choice
   daySel.value = 3; hourSel.value = 10;
   try {
     const saved = JSON.parse(localStorage.getItem('weeklyCycle'));
@@ -59,7 +44,6 @@
     try { localStorage.setItem('weeklyCycle', JSON.stringify({ day: daySel.value, hour: hourSel.value })); } catch (e) {}
   }
 
-  // Most recent moment (<= now) that falls on the chosen weekday and hour
   function cycleStart(now, dow, hour) {
     const s = new Date(now);
     s.setHours(hour, 0, 0, 0);
@@ -83,11 +67,11 @@
   function update() {
     const now = new Date();
     const start = cycleStart(now, +daySel.value, +hourSel.value);
-    const end = new Date(start); end.setDate(end.getDate() + 7); // handles DST shifts
+    const end = new Date(start); end.setDate(end.getDate() + 7);
     const pct = (now - start) / (end - start) * 100;
 
     document.getElementById('fill').style.width = pct + '%';
-    document.getElementById('pct').textContent = pct.toFixed(1) + '%';
+    document.getElementById('pct').textContent = pct.toFixed(2) + '%';
     document.getElementById('info').innerHTML =
       `Cycle started: <b>${fmtDate(start)}</b><br>` +
       `Next reset: <b>${fmtDate(end)}</b><br>` +
@@ -100,5 +84,6 @@
   update();
   setInterval(update, 1000);
 </script>
+
 </body>
 </html>
