@@ -53,7 +53,7 @@
 <table>
 <tr><td>Announced start</td><td><select id="sh"></select> : <select id="sm"></select></td></tr>
 <tr><td>Duration</td><td><select id="dh"></select> h <select id="dm"></select> min</td></tr>
-<tr><td>No leave</td><td>first <input id="permit0" type="number" min="0" step="5" value="30" style="width:4em"> and last <input id="last0" type="number" min="0" step="5" value="5" style="width:4em"> min</td></tr>
+<tr><td>No leave</td><td>first <input id="permit0" type="number" min="0" step="5" value="30" style="width:4em"> and last <input id="last0" type="number" min="0" step="1" value="5" style="width:4em"> min</td></tr>
 <tr><td></td><td><button id="go">Start</button></td></tr>
 </table>
 </div>
@@ -68,8 +68,8 @@
 <div id="ext"></div>
 <div id="ctl">
 <label>Started <input id="late" type="number" min="0" value="0"> min late</label>
-<label>Extension <input id="extmin" type="number" min="1" value="10"> min <button id="grant">Grant</button></label>
-<label>No leave first <input id="permit" type="number" min="0" step="5"> and last <input id="last" type="number" min="0" step="5"> min</label>
+<label>Extension <input id="extmin" type="number" min="5" step="5" value="10"> min <button id="grant">Grant</button></label>
+<label>No leave first <input id="permit" type="number" min="0" step="5"> and last <input id="last" type="number" min="0" step="1"> min</label>
 <button id="fs">Fullscreen</button>
 <button id="back">Setup</button>
 </div>
