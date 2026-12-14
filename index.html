@@ -11,9 +11,10 @@
   h1 { font-size: 1.3em; margin: 8px; }
   #row { display: flex; flex: 1; min-height: 0; border-top: 1px solid gray; }
 
-  #menu { width: 7.5em; padding: 8px; border-right: 1px solid gray; }
+  #menu { width: 7.5em; padding: 8px; border-right: 1px solid gray; overflow-y: auto; }
   #menu a { display: block; margin-bottom: 4px; }
   #menu a.sub { padding-left: 1.2em; }
+  summary { cursor: pointer; margin-bottom: 4px; }
   iframe { flex: 1; min-width: 0; border: 0; }
 </style>
 </head>
@@ -28,12 +29,20 @@
 <div id="menu">
 <a href="bio.html" target="main">Bio</a>
 <a href="activity.html" target="main">Activity</a>
-<a href="publications.html" target="main">Publications</a>
+<details>
+<summary>Publications</summary>
+<a href="journal-articles.html" target="main" class="sub">Journal articles</a>
+<a href="conference-proceedings.html" target="main" class="sub">Conference proceedings</a>
+</details>
 <a href="projects.html" target="main">Projects</a>
 <a href="teaching.html" target="main">Teaching</a>
 <a href="atu.html" target="main" class="sub">ATÜ</a>
 <a href="bookmarks.html" target="main">Bookmarks</a>
-<a href="tools.html" target="main">Tools</a>
+<details>
+<summary>Tools</summary>
+<a href="weekly-progress.html" target="main" class="sub">Weekly Progress Tracker</a>
+<a href="exam-timer.html" target="main" class="sub">Exam Timer</a>
+</details>
 </div>
 
 <iframe name="main" src="bio.html" title="Main"></iframe>
