@@ -8,7 +8,7 @@
   /* The page fills the screen, but never gets wider than 640px.
      On a PC it sits in the middle. To change the limit, edit 640px. */
   html, body { height: 100%; margin: 0; }
-  #page { display: flex; flex-direction: column; max-width: 860px;
+  #page { display: flex; flex-direction: column; max-width: 640px;
           margin: 0 auto; height: 100vh; height: 100dvh; }
   h1 { font-size: 1.3em; margin: 8px; }
   #row { display: flex; flex: 1; min-height: 0; border-top: 1px solid gray; }
@@ -38,14 +38,17 @@
      change the file name and the word, and save.
      For an indented sub-item, add class="sub", like ATÜ below.
      target="main" makes the page open in the frame.
+     target="_blank" opens it in a new tab instead.
      ============================================================ -->
 <div id="menu">
 <a href="bio.html" target="main">Bio</a>
 <a href="activity.html" target="main">Activity</a>
 <a href="publications.html" target="main">Publications</a>
 <a href="projects.html" target="main">Projects</a>
-<a>Teaching</a>
-<a href="atu.html" target="main" class="sub"> -- ATÜ</a>
+<a href="teaching.html" target="main">Teaching</a>
+<!-- ATÜ opens the grades page in a new tab (target="_blank"),
+     because Google sign-in does not work well inside a frame. -->
+<a href="https://script.google.com/a/atu.edu.tr/macros/s/AKfycbwq8X43EBRpcvajc4uQ_PuszDBX5Bmt9lvAJaO20LsAX5O1AHk9CkCnorwdJlOQ5EU3qA/exec" target="_blank" class="sub">ATÜ</a>
 <a href="bookmarks.html" target="main">Bookmarks</a>
 <a href="tools.html" target="main">Tools</a>
 </div>
