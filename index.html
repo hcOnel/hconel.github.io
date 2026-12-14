@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My Home Page</title>
+<title>Hüseyin C. Önel's Personal Webpage</title>
 <style>
-  /* The whole page is phone width (480px), centered on a PC screen.
-     To make it wider, change 480px. */
+  /* The page fills the screen, but never gets wider than 640px.
+     On a PC it sits in the middle. To change the limit, edit 640px. */
   html, body { height: 100%; margin: 0; }
-  #page { display: flex; max-width: 480px; margin: 0 auto;
-          height: 100vh; height: 100dvh; }
+  #page { display: flex; flex-direction: column; max-width: 640px;
+          margin: 0 auto; height: 100vh; height: 100dvh; }
+  h1 { font-size: 1.3em; margin: 8px; }
+  #row { display: flex; flex: 1; min-height: 0; border-top: 1px solid gray; }
 
   /* Left menu: one link per line. */
   #menu { width: 7.5em; padding: 8px; border-right: 1px solid gray; }
@@ -22,6 +24,11 @@
 </head>
 <body>
 <div id="page">
+
+<!-- PAGE TITLE (shown at the top of every page) -->
+<h1>Hüseyin C. Önel's Personal Webpage</h1>
+
+<div id="row">
 
 <!-- ============================================================
      LEFT MENU  (this is the only place the menu is written)
@@ -49,6 +56,7 @@
      src="bio.html" is the page shown first. -->
 <iframe name="main" src="bio.html" title="Main"></iframe>
 
+</div>
 </div>
 </body>
 </html>
