@@ -5,41 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My Home Page</title>
 <style>
-  /* Page fills the screen: menu on top, frame below it. */
+  /* The whole page is phone width (480px), centered on a PC screen.
+     To make it wider, change 480px. */
   html, body { height: 100%; margin: 0; }
-  body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
-  #menu { padding: 6px 8px; }
-  #menu hr { margin: 6px 0 0 0; }
-  iframe { flex: 1; width: 100%; border: 0; }
+  #page { display: flex; max-width: 480px; margin: 0 auto;
+          height: 100vh; height: 100dvh; }
+
+  /* Left menu: one link per line. */
+  #menu { width: 7.5em; padding: 8px; border-right: 1px solid gray; }
+  #menu a { display: block; margin-bottom: 4px; }
+  #menu a.sub { padding-left: 1.2em; }   /* indented sub-item */
+
+  /* Main frame: the clicked page shows here. */
+  iframe { flex: 1; min-width: 0; border: 0; }
 </style>
 </head>
 <body>
+<div id="page">
 
 <!-- ============================================================
-     TOP MENU  (this is the only place the menu is written)
+     LEFT MENU  (this is the only place the menu is written)
 
      To add a menu item, copy one line like this:
-        <a href="bio.html" target="main">Bio</a> |
+        <a href="bio.html" target="main">Bio</a>
      change the file name and the word, and save.
-     target="main" makes the page open in the frame below.
+     For an indented sub-item, add class="sub", like ATÜ below.
+     target="main" makes the page open in the frame.
      ============================================================ -->
 <div id="menu">
-<a href="bio.html" target="main">Bio</a> |
-<a href="activity.html" target="main">Activity</a> |
-<a href="publications.html" target="main">Publications</a> |
-<a href="projects.html" target="main">Projects</a> |
+<a href="bio.html" target="main">Bio</a>
+<a href="activity.html" target="main">Activity</a>
+<a href="publications.html" target="main">Publications</a>
+<a href="projects.html" target="main">Projects</a>
 <a href="teaching.html" target="main">Teaching</a>
-  (<a href="atu.html" target="main">ATÜ</a>) |
-<a href="bookmarks.html" target="main">Bookmarks</a> |
+<a href="atu.html" target="main" class="sub">ATÜ</a>
+<a href="bookmarks.html" target="main">Bookmarks</a>
 <a href="tools.html" target="main">Tools</a>
-<hr>
 </div>
-<!-- ================= END OF TOP MENU ================= -->
+<!-- ================= END OF LEFT MENU ================= -->
 
 
 <!-- MAIN FRAME: the clicked page shows here.
      src="bio.html" is the page shown first. -->
 <iframe name="main" src="bio.html" title="Main"></iframe>
 
+</div>
 </body>
 </html>
