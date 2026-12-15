@@ -1,4 +1,4 @@
-import csv, datetime, html, io, json, os, sys, time, urllib.parse, urllib.request
+import csv, datetime, html, io, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SJR_DIR = os.path.join(HERE, "sjr")
@@ -14,6 +14,11 @@ def get(url, tries=3):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
                 return r.read()
+        except urllib.error.HTTPError as e:
+            err = e
+            if 400 <= e.code < 500 and e.code != 429:
+                break
+            time.sleep(3 * (i + 1))
         except Exception as e:
             err = e
             time.sleep(3 * (i + 1))
@@ -21,13 +26,41 @@ def get(url, tries=3):
 
 
 def openalex(path, **params):
+    url = "https://api.openalex.org/" + path + "?" + urllib.parse.urlencode(params)
     if KEY:
-        params["api_key"] = KEY
-    return json.loads(get("https://api.openalex.org/" + path + "?" + urllib.parse.urlencode(params)))
+        try:
+            return json.loads(get(url + "&api_key=" + urllib.parse.quote(KEY)))
+        except urllib.error.HTTPError as e:
+            if e.code not in (401, 403):
+                raise
+            print("WARNING: OpenAlex refused the API key (HTTP %d), trying without it" % e.code)
+    return json.loads(get(url))
+
+
+def find_author(orcid):
+    tries = [("authors/orcid:" + orcid, {}),
+             ("authors/https://orcid.org/" + orcid, {}),
+             ("authors", {"filter": "orcid:https://orcid.org/" + orcid}),
+             ("authors", {"filter": "orcid:" + orcid})]
+    for path, params in tries:
+        try:
+            r = openalex(path, **params)
+        except urllib.error.HTTPError as e:
+            print("  %s %s: HTTP %d" % (path, params or "", e.code))
+            continue
+        if "results" in r:
+            if r["results"]:
+                return max(r["results"], key=lambda x: x.get("works_count") or 0)
+            continue
+        if r.get("id"):
+            return r
+    return None
 
 
 def author(orcid):
-    a = openalex("authors/orcid:" + orcid)
+    a = find_author(orcid)
+    if a is None:
+        return None, []
     works, page = [], 1
     while True:
         r = openalex("works", filter="author.id:" + a["id"].rsplit("/", 1)[1], per_page=200, page=page,
@@ -54,10 +87,12 @@ def read_config():
             if not line or line.startswith("#"):
                 continue
             if ";" in line:
-                name, orcid = [x.strip() for x in line.split(";", 1)]
-                orcid = orcid.replace("https://orcid.org/", "").strip("/ ")
-                if orcid:
-                    cfg["people"].append((name, orcid))
+                name, rest = [x.strip() for x in line.split(";", 1)]
+                m = re.search(r"(\d{4})\D?(\d{4})\D?(\d{4})\D?(\d{3}[\dXx])", rest)
+                if m:
+                    cfg["people"].append((name, "-".join(m.groups()).upper()))
+                else:
+                    print("WARNING: no valid ORCID for %s: %r" % (name, rest))
             elif "=" in line:
                 k, v = [x.strip() for x in line.split("=", 1)]
                 k = k.lower()
@@ -193,6 +228,10 @@ def main():
     allw, info = {}, []
     for pname, orcid in cfg["people"]:
         a, works = author(orcid)
+        if a is None:
+            print("WARNING: %s (%s) not found in OpenAlex, skipped" % (pname, orcid))
+            continue
+        print("%s (%s): %d works" % (pname, orcid, len(works)))
         mine = []
         for w in works:
             if (w.get("type") or "") in SKIP or not w.get("title"):
@@ -210,6 +249,8 @@ def main():
                 mine.append(k)
         info.append((pname, orcid, a, mine))
         time.sleep(0.5)
+    if not info:
+        sys.exit("No faculty member could be read from OpenAlex. Page not changed.")
     allw, info = merge_duplicates(allw, info)
     years = sorted({w["publication_year"] for w in allw.values() if w.get("publication_year")})
     for y in range(years[0] if years else last_sjr, last_sjr + 1):
