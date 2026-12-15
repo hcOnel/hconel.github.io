@@ -5,5 +5,22 @@ university = Adana Bilim ve Teknoloji Üniversitesi
 department = Aerospace Engineering
 only_university_papers = no
 
-Hüseyin Can Önel ; 0000-0002-4055-7706
+Hasan Kurtaran ; 0000-0002-2552-8616
+Tahir Durhasan ; 0000-0001-5212-9170
+Ahmet Refah Torun ; 0000-0001-7213-5228
+Hürrem Akbıyık ; 0000-0002-1880-052X
+İsmail Sağlam ; 0000-0002-1283-6396
 Touraj Farsadi ; 0000-0002-9363-3805
+Ali Emirhan Eroğlu ; 0009-0002-7006-2875
+Haci Baran ; 
+Mahi Bilge Yılmaz ; 0009-0001-3628-4848
+Remzi Can Yılmaz ; 0000-0002-3616-0415
+Seda Tepe ; 0000-0001-6887-2903
+Yağız Kaplan ; 0009-0005-2767-5344
+Aykut Çetin ; 0000-0002-2010-7847
+Hüseyin Can Önel ; 0000-0002-4055-7706
+İlter Türkmenli ; 0000-0003-3077-2071
+Majid Ahmaditehrani ; 
+Serhat Onur Çakmak ; 0000-0002-5316-264X
+İlyas Karasu ; 0000-0003-3138-6236
+Ali Ruhşen Çete ; 0000-0002-5877-422_
