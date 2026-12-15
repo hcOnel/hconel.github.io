@@ -34,10 +34,11 @@
   #fill { position: absolute; left: 0; top: 0; bottom: 0; background: #bbb; }
   .line { position: absolute; top: 0; bottom: -1.2vh; border-left: 2px solid #000; }
   .now { font-weight: bold; }
-  #ctl { position: fixed; left: 0; right: 0; bottom: 0; padding: 6px; background: #fff; color: #888; font-size: 15px; }
+  #ctl { position: fixed; left: 0; bottom: 0; padding: 6px 10px; background: #fff; color: #888; font-size: 15px; text-align: left; line-height: 1.9; }
   #ctl input, #ctl button { font-size: 15px; color: #666; }
   #ctl input { width: 3.5em; }
-  #ctl label { margin: 0 10px; }
+  #ctl label { display: block; }
+  #ctl b button { font-weight: bold; }
   body.idle { cursor: none; }
   body.idle #ext a { visibility: hidden; }
   body.idle #ctl:not(:focus-within) { display: none; }
@@ -67,11 +68,11 @@
 <div id="rule"></div>
 <div id="ext"></div>
 <div id="ctl">
+<b><button id="back">Setup</button></b><br>
+<b><button id="fs">Fullscreen</button></b>
 <label>Started <input id="late" type="number" min="0" value="0"> min late</label>
 <label>Extension <input id="extmin" type="number" min="5" step="5" value="10"> min <button id="grant">Grant</button></label>
 <label>No leave first <input id="permit" type="number" min="0" step="5"> and last <input id="last" type="number" min="0" step="1"> min</label>
-<button id="fs">Fullscreen</button>
-<button id="back">Setup</button>
 </div>
 </div>
 
