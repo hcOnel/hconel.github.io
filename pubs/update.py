@@ -371,6 +371,22 @@ def main():
     write(today, info, allw, cfg)
 
 
+def authors(w, ours):
+    e = html.escape
+    names = []
+    for au in w.get("authorships") or []:
+        a = au.get("author") or {}
+        n = e(a.get("display_name") or au.get("raw_author_name") or "")
+        if n:
+            names.append((a.get("id") in ours, "<b>%s</b>" % n if a.get("id") in ours else n))
+    if not names:
+        return ", ".join("<b>%s</b>" % e(n) for n in w["who"])
+    if len(names) > 20:
+        keep = [x for i, x in enumerate(names) if i < 10 or x[0]]
+        return ", ".join(x[1] for x in keep[:10]) + ", ... " + ", ".join(x[1] for x in keep[10:]) + " (%d authors)" % len(names)
+    return ", ".join(x[1] for x in names)
+
+
 def write(today, info, allw, cfg):
     e = html.escape
     uni = cfg["university"][0] if cfg["university"] else ""
@@ -419,6 +435,7 @@ def write(today, info, allw, cfg):
         if m or q in Q:
             o.append("<tr><td>%s</td>%s%s</tr>\n" % (lab, num(len(m) or "0"), num(sum(w["cited_by_count"] for w in m) or "0")))
     o.append("</table>\n")
+    ours = {a["id"] for _, _, a, _ in info}
     o.append('<h2>Publications</h2>\n<table>\n<tr><th>Year</th><th>Authors</th><th>Type</th><th>Title</th>'
              '<th>Journal / venue</th><th>Q</th><th>Cit.</th></tr>\n')
     for w in W:
@@ -426,7 +443,7 @@ def write(today, info, allw, cfg):
         if w.get("doi"):
             t = '<a href="%s">%s</a>' % (e(w["doi"]), t)
         o.append("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td>%s</tr>\n" % (
-            w.get("publication_year") or "", e(", ".join(w["who"])), w["kind"], t, e(w["venue"]),
+            w.get("publication_year") or "", authors(w, ours), w["kind"], t, e(w["venue"]),
             e(w["q"]), num(w["cited_by_count"] or "0")))
     o.append("</table>\n</body>\n</html>\n")
     with open(OUT, "w", encoding="utf-8") as f:

@@ -17,17 +17,19 @@ Ahmet Refah Torun ; inf-inf ; 0000-0001-7213-5228
 Hürrem Akbıyık ; inf-inf ; 0000-0002-1880-052X
 İsmail Sağlam ; inf-inf ; 0000-0002-1283-6396
 Touraj Farsadi ; inf-inf ; 0000-0002-9363-3805
+Hüseyin Can Önel ; inf-inf ; 0000-0002-4055-7706
+Majid Ahmaditehrani ; inf-inf ; 0000-0003-0860-4119
+Aykut Çetin ; inf-inf ; 0000-0002-2010-7847
+İlter Türkmenli ; inf-inf ; 0000-0003-3077-2071
+Serhat Onur Çakmak ; inf-inf ; 0000-0002-5316-264X
+
 Ali Emirhan Eroğlu ; inf-inf ; 0009-0002-7006-2875
-Haci Baran ; inf-inf ; 
 Mahi Bilge Yılmaz ; inf-inf ; 0009-0001-3628-4848
 Remzi Can Yılmaz ; inf-inf ; 0000-0002-3616-0415
 Seda Tepe ; inf-inf ; 0000-0001-6887-2903
 Yağız Kaplan ; inf-inf ; 0009-0005-2767-5344
-Aykut Çetin ; inf-inf ; 0000-0002-2010-7847
-Hüseyin Can Önel ; inf-inf ; 0000-0002-4055-7706
-İlter Türkmenli ; inf-inf ; 0000-0003-3077-2071
-Majid Ahmaditehrani ; inf-inf ; 0000-0003-0860-4119
-Serhat Onur Çakmak ; inf-inf ; 0000-0002-5316-264X
+Haci Baran ; inf-inf ; 
+
 İlyas Karasu ; inf-inf ; 0000-0003-3138-6236
 Ali Ruhşen Çete ; inf-inf ; 0000-0002-5877-422_
 Davood Asadi ; inf-inf ; 0000-0002-2066-6016
