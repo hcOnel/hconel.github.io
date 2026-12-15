@@ -3,7 +3,7 @@ university = Adana Science and Technology University
 university = Adana Alparslan Türkeş Bilim ve Teknoloji Üniversitesi
 university = Adana Bilim ve Teknoloji Üniversitesi
 department = Aerospace Engineering
-only_university_papers = no
+only_university_papers = yes
 
 Hasan Kurtaran ; 0000-0002-2552-8616
 Tahir Durhasan ; 0000-0001-5212-9170
