@@ -25,6 +25,14 @@ def get(url, tries=3):
     raise err
 
 
+def why(e):
+    try:
+        body = e.read().decode("utf-8", "replace")[:300]
+    except Exception:
+        body = ""
+    return "HTTP %d %s | %s" % (e.code, e.url.split("api_key")[0], body)
+
+
 def openalex(path, **params):
     url = "https://api.openalex.org/" + path + "?" + urllib.parse.urlencode(params)
     if KEY:
@@ -46,7 +54,7 @@ def find_author(orcid):
         try:
             r = openalex(path, **params)
         except urllib.error.HTTPError as e:
-            print("  %s %s: HTTP %d" % (path, params or "", e.code))
+            print("  " + why(e))
             continue
         if "results" in r:
             if r["results"]:
@@ -57,14 +65,36 @@ def find_author(orcid):
     return None
 
 
-def author(orcid):
-    a = find_author(orcid)
+def find_by_name(name, inst):
+    tries = []
+    if inst:
+        tries.append({"search": name, "filter": "affiliations.institution.id:" + inst})
+        tries.append({"search": fold(name), "filter": "affiliations.institution.id:" + inst})
+    for params in tries:
+        try:
+            r = openalex("authors", **params)
+        except urllib.error.HTTPError as e:
+            print("  " + why(e))
+            continue
+        if r.get("results"):
+            return max(r["results"], key=lambda x: x.get("works_count") or 0)
+    return None
+
+
+def author(orcid, name="", inst=""):
+    a = find_author(orcid) if orcid else find_by_name(name, inst)
     if a is None:
         return None, []
     works, page = [], 1
     while True:
-        r = openalex("works", filter="author.id:" + a["id"].rsplit("/", 1)[1], per_page=200, page=page,
+        try:
+            r = openalex("works", filter="author.id:" + a["id"].rsplit("/", 1)[1], per_page=200, page=page,
                      select="id,doi,title,publication_year,type,cited_by_count,counts_by_year,primary_location,authorships")
+        except urllib.error.HTTPError as e:
+            print("  works list failed: " + why(e))
+            if works:
+                break
+            return None, []
         works += r["results"]
         if len(works) >= r["meta"]["count"] or not r["results"] or not KEY:
             break
@@ -80,7 +110,7 @@ def fold(s):
 
 
 def read_config():
-    cfg = {"university": [], "department": "", "only": False, "people": []}
+    cfg = {"university": [], "department": "", "only": False, "people": [], "inst": "I50379099"}
     with open(os.path.join(HERE, "config.txt"), encoding="utf-8-sig") as f:
         for line in f:
             line = line.strip()
@@ -91,13 +121,17 @@ def read_config():
                 m = re.search(r"(\d{4})\D?(\d{4})\D?(\d{4})\D?(\d{3}[\dXx])", rest)
                 if m:
                     cfg["people"].append((name, "-".join(m.groups()).upper()))
-                else:
-                    print("WARNING: no valid ORCID for %s: %r" % (name, rest))
+                elif name:
+                    if rest:
+                        print("WARNING: %s: %r is not a valid ORCID, searching by name" % (name, rest))
+                    cfg["people"].append((name, ""))
             elif "=" in line:
                 k, v = [x.strip() for x in line.split("=", 1)]
                 k = k.lower()
                 if k == "university":
                     cfg["university"].append(v)
+                elif k == "openalex_institution":
+                    cfg["inst"] = v.rsplit("/", 1)[-1].upper()
                 elif k == "department":
                     cfg["department"] = v
                 elif k == "only_university_papers":
@@ -227,11 +261,15 @@ def main():
     last_sjr = today.year - 1 if today.month >= 6 else today.year - 2
     allw, info = {}, []
     for pname, orcid in cfg["people"]:
-        a, works = author(orcid)
+        a, works = author(orcid, pname, cfg["inst"])
         if a is None:
-            print("WARNING: %s (%s) not found in OpenAlex, skipped" % (pname, orcid))
+            print("WARNING: %s (%s) not found in OpenAlex, skipped" % (pname, orcid or "no ORCID"))
             continue
-        print("%s (%s): %d works" % (pname, orcid, len(works)))
+        if not orcid:
+            a["by_name"] = True
+            orcid = ((a.get("orcid") or "").rsplit("/", 1)[-1])
+        print("%s (%s): %s, %d works%s" % (pname, orcid or "no ORCID", a.get("display_name"), len(works),
+                                          ", matched by name" if a.get("by_name") else ""))
         mine = []
         for w in works:
             if (w.get("type") or "") in SKIP or not w.get("title"):
@@ -292,8 +330,11 @@ def write(today, info, allw, cfg):
     for name, orcid, a, mine in info:
         m = [allw[k] for k in mine]
         s = a.get("summary_stats") or {}
-        o.append('<tr><td>%s</td><td><a href="https://orcid.org/%s">%s</a></td>%s</tr>\n' % (
-            e(name), e(orcid), e(orcid), "".join(num(v) for v in [len(m), sum(w["kind"] == "Article" for w in m)]
+        oc = '<a href="https://orcid.org/%s">%s</a>' % (e(orcid), e(orcid)) if orcid else ""
+        if a.get("by_name"):
+            oc += " (matched by name)"
+        o.append('<tr><td>%s</td><td>%s</td>%s</tr>\n' % (
+            e(name), oc, "".join(num(v) for v in [len(m), sum(w["kind"] == "Article" for w in m)]
             + [sum(w["q"] == q for w in m) for q in Q]
             + [sum(w["cited_by_count"] for w in m), s.get("h_index"), s.get("i10_index")])))
     o.append('<tr><th>Department</th><td></td>%s<td></td><td></td></tr>\n</table>\n' % "".join(
