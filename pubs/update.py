@@ -1,0 +1,297 @@
+import csv, datetime, html, io, json, os, sys, time, urllib.parse, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SJR_DIR = os.path.join(HERE, "sjr")
+OUT = os.path.join(HERE, "index.html")
+KEY = os.environ.get("OPENALEX_KEY", "").strip()
+UA = {"User-Agent": "Mozilla/5.0 (department publication list)"}
+SKIP = {"peer-review", "paratext", "erratum", "retraction", "supplementary-materials",
+        "dataset", "preprint", "other", "grant", "standard", "libguides"}
+
+
+def get(url, tries=3):
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                return r.read()
+        except Exception as e:
+            err = e
+            time.sleep(3 * (i + 1))
+    raise err
+
+
+def openalex(path, **params):
+    if KEY:
+        params["api_key"] = KEY
+    return json.loads(get("https://api.openalex.org/" + path + "?" + urllib.parse.urlencode(params)))
+
+
+def author(orcid):
+    a = openalex("authors/orcid:" + orcid)
+    works, page = [], 1
+    while True:
+        r = openalex("works", filter="author.id:" + a["id"].rsplit("/", 1)[1], per_page=200, page=page,
+                     select="id,doi,title,publication_year,type,cited_by_count,counts_by_year,primary_location,authorships")
+        works += r["results"]
+        if len(works) >= r["meta"]["count"] or not r["results"] or not KEY:
+            break
+        page += 1
+    return a, works
+
+
+def fold(s):
+    s = s.lower()
+    for a, b in (("ı", "i"), ("i̇", "i"), ("ş", "s"), ("ç", "c"), ("ğ", "g"), ("ü", "u"), ("ö", "o"), ("â", "a"), ("&", "and")):
+        s = s.replace(a, b)
+    return " ".join("".join(c if c.isalnum() else " " for c in s).split())
+
+
+def read_config():
+    cfg = {"university": [], "department": "", "only": False, "people": []}
+    with open(os.path.join(HERE, "config.txt"), encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if ";" in line:
+                name, orcid = [x.strip() for x in line.split(";", 1)]
+                orcid = orcid.replace("https://orcid.org/", "").strip("/ ")
+                if orcid:
+                    cfg["people"].append((name, orcid))
+            elif "=" in line:
+                k, v = [x.strip() for x in line.split("=", 1)]
+                k = k.lower()
+                if k == "university":
+                    cfg["university"].append(v)
+                elif k == "department":
+                    cfg["department"] = v
+                elif k == "only_university_papers":
+                    cfg["only"] = v.lower() in ("yes", "y", "true", "1", "evet")
+    return cfg
+
+
+def at_university(w, author_id, names):
+    for au in w.get("authorships") or []:
+        if (au.get("author") or {}).get("id") != author_id:
+            continue
+        texts = [i.get("display_name") or "" for i in au.get("institutions") or []]
+        texts += au.get("raw_affiliation_strings") or []
+        return any(n in fold(t) for t in texts for n in names)
+    return False
+
+
+def issn_clean(s):
+    return s.replace("-", "").strip().upper()
+
+
+def load_sjr(year):
+    path = os.path.join(SJR_DIR, "%d.csv" % year)
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return {r[0]: r[1] for r in csv.reader(f)}
+
+
+def fetch_sjr(year):
+    path = os.path.join(SJR_DIR, "%d.csv" % year)
+    if os.path.exists(path):
+        return
+    try:
+        raw = get("https://www.scimagojr.com/journalrank.php?out=xls&year=%d" % year).decode("utf-8-sig", "replace")
+    except Exception as e:
+        print("SJR %d: download failed (%s)" % (year, e))
+        return
+    rows = list(csv.reader(io.StringIO(raw), delimiter=";"))
+    if not rows or "Issn" not in rows[0]:
+        print("SJR %d: unexpected file, skipped" % year)
+        return
+    h = rows[0]
+    qi = next((i for i, c in enumerate(h) if "Quartile" in c), None)
+    ii = h.index("Issn")
+    if qi is None:
+        print("SJR %d: no quartile column, skipped" % year)
+        return
+    out = {}
+    for r in rows[1:]:
+        if len(r) <= max(qi, ii) or r[qi] not in ("Q1", "Q2", "Q3", "Q4"):
+            continue
+        for s in r[ii].split(","):
+            s = issn_clean(s)
+            if len(s) == 8 and (s not in out or r[qi] < out[s]):
+                out[s] = r[qi]
+    if len(out) < 1000:
+        print("SJR %d: only %d journals, skipped" % (year, len(out)))
+        return
+    os.makedirs(SJR_DIR, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        csv.writer(f).writerows(sorted(out.items()))
+    print("SJR %d: %d journals saved" % (year, len(out)))
+
+
+def kind(w):
+    t = w.get("type") or ""
+    src = ((w.get("primary_location") or {}).get("source") or {})
+    if t in ("dissertation",):
+        return "Thesis"
+    if t in ("book", "book-chapter"):
+        return "Book"
+    if t == "conference-paper" or src.get("type") == "conference":
+        return "Conference"
+    if t in ("article", "review", "letter", "editorial"):
+        return "Article" if src.get("type") == "journal" else "Other"
+    return "Other"
+
+
+RANK = {"Article": 4, "Conference": 3, "Book": 3, "Thesis": 2, "Other": 1}
+
+
+def merge_duplicates(allw, info):
+    def score(w):
+        return (RANK.get(w["kind"], 0), bool(w.get("doi")), w.get("cited_by_count") or 0)
+
+    keys = {}
+    canon = {}
+    for k in sorted(allw, key=lambda k: score(allw[k]), reverse=True):
+        w = allw[k]
+        doi = (w.get("doi") or "").lower().replace("https://doi.org/", "").strip()
+        title = fold(w.get("title") or "")
+        target = None
+        for key in (("doi", doi) if doi else None, ("title", title) if len(title) > 20 else None):
+            if key and key in keys:
+                target = keys[key]
+                break
+        if target is None:
+            target = k
+        canon[k] = target
+        for key in (("doi", doi) if doi else None, ("title", title) if len(title) > 20 else None):
+            if key:
+                keys.setdefault(key, target)
+    out = {}
+    for k, w in allw.items():
+        t = canon[k]
+        base = out.setdefault(t, allw[t])
+        if k != t:
+            base["cited_by_count"] = max(base.get("cited_by_count") or 0, w.get("cited_by_count") or 0)
+            for n in w["who"]:
+                if n not in base["who"]:
+                    base["who"].append(n)
+    new_info = []
+    for name, orcid, a, mine in info:
+        seen = []
+        for k in mine:
+            if canon[k] not in seen:
+                seen.append(canon[k])
+        new_info.append((name, orcid, a, seen))
+    return out, new_info
+
+
+def main():
+    today = datetime.date.today()
+    cfg = read_config()
+    names = [fold(n) for n in cfg["university"] if n.strip()]
+    last_sjr = today.year - 1 if today.month >= 6 else today.year - 2
+    allw, info = {}, []
+    for pname, orcid in cfg["people"]:
+        a, works = author(orcid)
+        mine = []
+        for w in works:
+            if (w.get("type") or "") in SKIP or not w.get("title"):
+                continue
+            if cfg["only"] and names and not at_university(w, a["id"], names):
+                continue
+            k = w["id"]
+            w["kind"] = kind(w)
+            if k not in allw:
+                w["who"] = []
+                allw[k] = w
+            if pname not in allw[k]["who"]:
+                allw[k]["who"].append(pname)
+            if k not in mine:
+                mine.append(k)
+        info.append((pname, orcid, a, mine))
+        time.sleep(0.5)
+    allw, info = merge_duplicates(allw, info)
+    years = sorted({w["publication_year"] for w in allw.values() if w.get("publication_year")})
+    for y in range(years[0] if years else last_sjr, last_sjr + 1):
+        fetch_sjr(y)
+    sjr = {y: load_sjr(y) for y in range(1999, last_sjr + 1)}
+    have = [y for y in sjr if sjr[y]]
+    for w in allw.values():
+        src = ((w.get("primary_location") or {}).get("source") or {})
+        w["venue"] = src.get("display_name") or ""
+        w["q"] = ""
+        if src.get("type") in ("journal", "conference", "book series") and src.get("issn"):
+            y = min(w.get("publication_year") or 0, max(have)) if have else 0
+            table = sjr.get(y)
+            if table is None:
+                w["q"] = "?"
+            else:
+                qs = [table[issn_clean(s)] for s in src["issn"] if issn_clean(s) in table]
+                w["q"] = min(qs) if qs else "-"
+        elif w["kind"] == "Article":
+            w["q"] = "-"
+    write(today, info, allw, cfg)
+
+
+def write(today, info, allw, cfg):
+    e = html.escape
+    uni = cfg["university"][0] if cfg["university"] else ""
+    TITLE = " - ".join(x for x in (cfg["department"], "Publications") if x)
+    W = sorted(allw.values(), key=lambda w: (-(w.get("publication_year") or 0), (w["title"] or "").lower()))
+    num = lambda v: '<td class="n">%s</td>' % (v if v else "")
+    Q = ("Q1", "Q2", "Q3", "Q4")
+    o = ['<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+         '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>%s</title>\n<style>\n'
+         'body{max-width:1280px;margin:auto;padding:8px}\ntable{border-collapse:collapse}\n'
+         'td,th{border:1px solid #888;padding:2px 6px;vertical-align:top}\ntd.n{text-align:right}\n'
+         '</style>\n</head>\n<body>\n<h1>%s</h1>\n<p>%s</p>\n<p>Source: OpenAlex, SCImago (SJR). Updated %s.</p>\n'
+         % (e(TITLE), e(TITLE), e(uni), today.strftime("%d %b %Y"))]
+    o.append('<h2>Summary</h2>\n<table>\n<tr><th>Name</th><th>ORCID</th><th>Publications</th><th>Articles</th>'
+             '<th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Citations</th><th>h-index</th><th>i10</th></tr>\n')
+    for name, orcid, a, mine in info:
+        m = [allw[k] for k in mine]
+        s = a.get("summary_stats") or {}
+        o.append('<tr><td>%s</td><td><a href="https://orcid.org/%s">%s</a></td>%s</tr>\n' % (
+            e(name), e(orcid), e(orcid), "".join(num(v) for v in [len(m), sum(w["kind"] == "Article" for w in m)]
+            + [sum(w["q"] == q for w in m) for q in Q]
+            + [sum(w["cited_by_count"] for w in m), s.get("h_index"), s.get("i10_index")])))
+    o.append('<tr><th>Department</th><td></td>%s<td></td><td></td></tr>\n</table>\n' % "".join(
+        num(v) for v in [len(W), sum(w["kind"] == "Article" for w in W)] + [sum(w["q"] == q for w in W) for q in Q]
+        + [sum(w["cited_by_count"] for w in W)]))
+    cites = {}
+    for w in W:
+        for c in w.get("counts_by_year") or []:
+            cites[c["year"]] = cites.get(c["year"], 0) + c["cited_by_count"]
+    ys = sorted({w.get("publication_year") for w in W if w.get("publication_year")} | set(cites), reverse=True)
+    o.append('<h2>By year</h2>\n<table>\n<tr><th>Year</th><th>Publications</th><th>Articles</th>'
+             '<th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Conference</th><th>Citations received</th></tr>\n')
+    for y in ys:
+        m = [w for w in W if w.get("publication_year") == y]
+        o.append("<tr><td>%d</td>%s</tr>\n" % (y, "".join(num(v) for v in
+                 [len(m), sum(w["kind"] == "Article" for w in m)] + [sum(w["q"] == q for w in m) for q in Q]
+                 + [sum(w["kind"] == "Conference" for w in m), cites.get(y, 0)])))
+    o.append("</table>\n")
+    arts = [w for w in W if w["kind"] == "Article"]
+    o.append('<h2>Articles by quartile</h2>\n<table>\n<tr><th>Quartile</th><th>Articles</th><th>Citations</th></tr>\n')
+    for q, lab in [("Q1", "Q1"), ("Q2", "Q2"), ("Q3", "Q3"), ("Q4", "Q4"), ("-", "Not in SJR"), ("?", "Unknown")]:
+        m = [w for w in arts if w["q"] == q]
+        if m or q in Q:
+            o.append("<tr><td>%s</td>%s%s</tr>\n" % (lab, num(len(m) or "0"), num(sum(w["cited_by_count"] for w in m) or "0")))
+    o.append("</table>\n")
+    o.append('<h2>Publications</h2>\n<table>\n<tr><th>Year</th><th>Authors</th><th>Type</th><th>Title</th>'
+             '<th>Journal / venue</th><th>Q</th><th>Cit.</th></tr>\n')
+    for w in W:
+        t = e(w["title"])
+        if w.get("doi"):
+            t = '<a href="%s">%s</a>' % (e(w["doi"]), t)
+        o.append("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td>%s</tr>\n" % (
+            w.get("publication_year") or "", e(", ".join(w["who"])), w["kind"], t, e(w["venue"]),
+            e(w["q"]), num(w["cited_by_count"] or "0")))
+    o.append("</table>\n</body>\n</html>\n")
+    with open(OUT, "w", encoding="utf-8") as f:
+        f.write("".join(o))
+    print("Wrote %d publications for %d people" % (len(W), len(info)))
+
+
+if __name__ == "__main__":
+    main()

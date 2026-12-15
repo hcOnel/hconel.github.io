@@ -1,0 +1,9 @@
+university = Adana Alparslan Türkeş Science and Technology University
+university = Adana Science and Technology University
+university = Adana Alparslan Türkeş Bilim ve Teknoloji Üniversitesi
+university = Adana Bilim ve Teknoloji Üniversitesi
+department = Aerospace Engineering
+only_university_papers = no
+
+Hüseyin Can Önel ; 0000-0002-4055-7706
+Touraj Farsadi ; 0000-0002-9363-3805
