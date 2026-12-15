@@ -161,40 +161,65 @@ def load_sjr(year):
         return {r[0]: r[1] for r in csv.reader(f)}
 
 
-def fetch_sjr(year):
-    path = os.path.join(SJR_DIR, "%d.csv" % year)
-    if os.path.exists(path):
-        return
-    try:
-        raw = get("https://www.scimagojr.com/journalrank.php?out=xls&year=%d" % year).decode("utf-8-sig", "replace")
-    except Exception as e:
-        print("SJR %d: download failed (%s)" % (year, e))
-        return
+def parse_sjr(raw):
     rows = list(csv.reader(io.StringIO(raw), delimiter=";"))
     if not rows or "Issn" not in rows[0]:
-        print("SJR %d: unexpected file, skipped" % year)
-        return
+        return None
     h = rows[0]
     qi = next((i for i, c in enumerate(h) if "Quartile" in c), None)
     ii = h.index("Issn")
     if qi is None:
-        print("SJR %d: no quartile column, skipped" % year)
-        return
+        return None
     out = {}
     for r in rows[1:]:
         if len(r) <= max(qi, ii) or r[qi] not in ("Q1", "Q2", "Q3", "Q4"):
             continue
-        for s in r[ii].split(","):
-            s = issn_clean(s)
-            if len(s) == 8 and (s not in out or r[qi] < out[s]):
-                out[s] = r[qi]
-    if len(out) < 1000:
-        print("SJR %d: only %d journals, skipped" % (year, len(out)))
-        return
+        for x in r[ii].split(","):
+            x = issn_clean(x)
+            if len(x) == 8 and (x not in out or r[qi] < out[x]):
+                out[x] = r[qi]
+    return out if len(out) >= 1000 else None
+
+
+def save_sjr(year, out):
     os.makedirs(SJR_DIR, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="") as f:
+    with open(os.path.join(SJR_DIR, "%d.csv" % year), "w", encoding="utf-8", newline="") as f:
         csv.writer(f).writerows(sorted(out.items()))
     print("SJR %d: %d journals saved" % (year, len(out)))
+
+
+def import_sjr_files():
+    if not os.path.isdir(SJR_DIR):
+        return
+    for fn in sorted(os.listdir(SJR_DIR)):
+        if not fn.lower().endswith(".csv") or re.fullmatch(r"\d{4}\.csv", fn):
+            continue
+        m = re.search(r"(19|20)\d{2}", fn)
+        path = os.path.join(SJR_DIR, fn)
+        if not m:
+            print("SJR: %s has no year in its name, skipped" % fn)
+            continue
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            out = parse_sjr(f.read())
+        if out is None:
+            print("SJR: %s is not a SCImago ranking file, skipped" % fn)
+            continue
+        save_sjr(int(m.group(0)), out)
+        os.remove(path)
+
+
+def fetch_sjr(years):
+    for year in years:
+        if os.path.exists(os.path.join(SJR_DIR, "%d.csv" % year)):
+            continue
+        try:
+            raw = get("https://www.scimagojr.com/journalrank.php?out=xls&year=%d" % year, tries=1)
+        except Exception as e:
+            print("SJR %d: automatic download not possible (%s). Upload SCImago's file to pubs/sjr/." % (year, e))
+            return
+        out = parse_sjr(raw.decode("utf-8-sig", "replace"))
+        if out:
+            save_sjr(year, out)
 
 
 def kind(w):
@@ -291,16 +316,18 @@ def main():
         sys.exit("No faculty member could be read from OpenAlex. Page not changed.")
     allw, info = merge_duplicates(allw, info)
     years = sorted({w["publication_year"] for w in allw.values() if w.get("publication_year")})
-    for y in range(years[0] if years else last_sjr, last_sjr + 1):
-        fetch_sjr(y)
-    sjr = {y: load_sjr(y) for y in range(1999, last_sjr + 1)}
+    import_sjr_files()
+    fetch_sjr(range(years[0] if years else last_sjr, last_sjr + 1))
+    sjr = {y: load_sjr(y) for y in range(1999, today.year + 1)}
     have = [y for y in sjr if sjr[y]]
+    print("SJR years available: " + (", ".join(map(str, have)) or "none"))
     for w in allw.values():
         src = ((w.get("primary_location") or {}).get("source") or {})
         w["venue"] = src.get("display_name") or ""
         w["q"] = ""
         if src.get("type") in ("journal", "conference", "book series") and src.get("issn"):
-            y = min(w.get("publication_year") or 0, max(have)) if have else 0
+            py = w.get("publication_year") or 0
+            y = min(have, key=lambda h: (abs(h - py), -h)) if have else 0
             table = sjr.get(y)
             if table is None:
                 w["q"] = "?"
