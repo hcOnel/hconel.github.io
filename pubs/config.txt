@@ -20,9 +20,10 @@ Yağız Kaplan ; 0009-0005-2767-5344
 Aykut Çetin ; 0000-0002-2010-7847
 Hüseyin Can Önel ; 0000-0002-4055-7706
 İlter Türkmenli ; 0000-0003-3077-2071
-Majid Ahmaditehrani ; 
+Majid Ahmaditehrani ; 0000-0003-0860-4119
 Serhat Onur Çakmak ; 0000-0002-5316-264X
 İlyas Karasu ; 0000-0003-3138-6236
 Ali Ruhşen Çete ; 0000-0002-5877-422_
 Davood Asadi ; 0000-0002-2066-6016
 Emine Avşar Aydın ; 0000-0002-5068-2957
+Mustafa Açıkkar ; 0000-0001-8888-4987
