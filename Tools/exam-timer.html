@@ -34,7 +34,7 @@
   #fill { position: absolute; left: 0; top: 0; bottom: 0; background: #bbb; }
   .line { position: absolute; top: 0; bottom: -1.2vh; border-left: 2px solid #000; }
   .now { font-weight: bold; }
-  #ctl { position: fixed; left: 0; bottom: 0; padding: 6px 10px; background: #fff; color: #888; font-size: 15px; text-align: left; line-height: 1.9; }
+  #ctl { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; padding: 6px 10px; background: #fff; color: #888; font-size: 15px; text-align: center; line-height: 1.9; white-space: nowrap; }
   #ctl input, #ctl button { font-size: 15px; color: #666; }
   #ctl input { width: 3.5em; }
   #ctl label { display: block; }
@@ -53,7 +53,7 @@
 <h2>Exam timer</h2>
 <table>
 <tr><td>Announced start</td><td><select id="sh"></select> : <select id="sm"></select></td></tr>
-<tr><td>Duration</td><td><select id="dh"></select> h <select id="dm"></select> min</td></tr>
+<tr><td>Duration</td><td><select id="dh"></select> h <select id="dm"></select> min <span id="pend"></span></td></tr>
 <tr><td>No leave</td><td>first <input id="permit0" type="number" min="0" step="5" value="30" style="width:4em"> and last <input id="last0" type="number" min="0" step="1" value="5" style="width:4em"> min</td></tr>
 <tr><td></td><td><button id="go">Start</button></td></tr>
 </table>
@@ -245,6 +245,7 @@ $("back").onclick = function () {
   $("dm").value = S.dur % 60;
   $("permit0").value = S.permit;
   $("last0").value = S.last;
+  preEnd();
   S = null;
   localStorage.removeItem("examTimer");
   if (lock) { lock.release(); lock = null; }
@@ -279,6 +280,13 @@ function hands() {
   $("sh2").setAttribute("transform", "rotate(" + sec * 6 + ")");
   $("digital").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(sec);
 }
+
+function preEnd() {
+  var m = (+$("sh").value * 60 + +$("sm").value + +$("dh").value * 60 + +$("dm").value) % 1440;
+  $("pend").textContent = "(end: " + pad(Math.floor(m / 60)) + ":" + pad(m % 60) + ")";
+}
+["sh", "sm", "dh", "dm"].forEach(function (id) { $(id).onchange = preEnd; });
+preEnd();
 
 hands();
 setInterval(function () { tick(); hands(); }, 250);
