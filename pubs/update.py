@@ -110,21 +110,29 @@ def fold(s):
 
 
 def read_config():
-    cfg = {"university": [], "department": "", "only": False, "people": [], "inst": "I50379099"}
+    cfg = {"university": [], "department": "", "only": False, "people": [], "inst": "I50379099", "dept": [], "only_dept": False}
     with open(os.path.join(HERE, "config.txt"), encoding="utf-8-sig") as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            if ";" in line:
-                name, rest = [x.strip() for x in line.split(";", 1)]
-                m = re.search(r"(\d{4})\D?(\d{4})\D?(\d{4})\D?(\d{3}[\dXx])", rest)
-                if m:
-                    cfg["people"].append((name, "-".join(m.groups()).upper()))
-                elif name:
-                    if rest:
-                        print("WARNING: %s: %r is not a valid ORCID, searching by name" % (name, rest))
-                    cfg["people"].append((name, ""))
+            if ";" in line and "=" not in line.split(";", 1)[0]:
+                parts = [x.strip() for x in line.split(";")]
+                name, orcid, y0, y1 = parts[0], "", 0, 9999
+                for x in parts[1:]:
+                    m = re.search(r"(\d{4})\D?(\d{4})\D?(\d{4})\D?(\d{3}[\dXx])", x)
+                    r = re.fullmatch(r"(\d{4}|inf|-inf)?\s*[-–]\s*(\d{4}|inf)?", x.lower())
+                    if m:
+                        orcid = "-".join(m.groups()).upper()
+                    elif r:
+                        y0 = int(r.group(1)) if r.group(1) and r.group(1)[0].isdigit() else 0
+                        y1 = int(r.group(2)) if r.group(2) and r.group(2)[0].isdigit() else 9999
+                    elif re.fullmatch(r"\d{4}", x):
+                        y0 = y1 = int(x)
+                    elif x:
+                        print("WARNING: %s: %r not understood (expected years like 2023-inf, or an ORCID)" % (name, x))
+                if name:
+                    cfg["people"].append((name, orcid, y0, y1))
             elif "=" in line:
                 k, v = [x.strip() for x in line.split("=", 1)]
                 k = k.lower()
@@ -134,9 +142,26 @@ def read_config():
                     cfg["inst"] = v.rsplit("/", 1)[-1].upper()
                 elif k == "department":
                     cfg["department"] = v
+                elif k == "department_match":
+                    cfg["dept"].append(fold(v))
+                elif k == "only_department_papers":
+                    cfg["only_dept"] = v.lower() in ("yes", "y", "true", "1", "evet")
                 elif k == "only_university_papers":
                     cfg["only"] = v.lower() in ("yes", "y", "true", "1", "evet")
     return cfg
+
+
+def in_department(w, author_id, words, names, inst):
+    for au in w.get("authorships") or []:
+        if (au.get("author") or {}).get("id") != author_id:
+            continue
+        here = any((i.get("id") or "").endswith("/" + inst) for i in au.get("institutions") or []) if inst else False
+        for t in au.get("raw_affiliation_strings") or []:
+            t = fold(t)
+            if any(d in t for d in words) and (here or any(n in t for n in names)):
+                return True
+        return False
+    return False
 
 
 def at_university(w, author_id, names):
@@ -285,7 +310,7 @@ def main():
     names = [fold(n) for n in cfg["university"] if n.strip()]
     last_sjr = today.year - 1 if today.month >= 6 else today.year - 2
     allw, info = {}, []
-    for pname, orcid in cfg["people"]:
+    for pname, orcid, y0, y1 in cfg["people"]:
         a, works = author(orcid, pname, cfg["inst"])
         if a is None:
             print("WARNING: %s (%s) not found in OpenAlex, skipped" % (pname, orcid or "no ORCID"))
@@ -299,8 +324,14 @@ def main():
         for w in works:
             if (w.get("type") or "") in SKIP or not w.get("title"):
                 continue
-            if cfg["only"] and names and not at_university(w, a["id"], names):
-                continue
+            sure = bool(cfg["dept"]) and in_department(w, a["id"], cfg["dept"], names, cfg["inst"])
+            if not sure:
+                if cfg["only_dept"] and cfg["dept"]:
+                    continue
+                if not (y0 <= (w.get("publication_year") or 0) <= y1):
+                    continue
+                if cfg["only"] and names and not at_university(w, a["id"], names):
+                    continue
             k = w["id"]
             w["kind"] = kind(w)
             if k not in allw:
@@ -310,6 +341,7 @@ def main():
                 allw[k]["who"].append(pname)
             if k not in mine:
                 mine.append(k)
+        print("  kept %d" % len(mine))
         info.append((pname, orcid, a, mine))
         time.sleep(0.5)
     if not info:
