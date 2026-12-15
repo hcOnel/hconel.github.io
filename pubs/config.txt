@@ -9,7 +9,7 @@ department_match = aerospace
 department_match = uçak ve uzay
 department_match = havacılık
 department_match = havacılık ve uzay
-only_department_papers = yes
+only_department_papers = no
 
 Hasan Kurtaran ; inf-inf ; 0000-0002-2552-8616
 Tahir Durhasan ; inf-inf ; 0000-0001-5212-9170
