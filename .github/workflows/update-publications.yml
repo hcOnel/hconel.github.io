@@ -23,6 +23,6 @@ jobs:
       - run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add pubs/index.html pubs/sjr
+          git add -A pubs
           git diff --cached --quiet || git commit -m "Update publications"
           git push
