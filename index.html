@@ -83,8 +83,33 @@ document.querySelectorAll("#menu a").forEach(function (a) {
 });
 </script>
 
-  <script data-goatcounter="https://hconel.goatcounter.com/count"
+<script data-goatcounter="https://hconel.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
 
+<script>
+  window.goatcounter = { no_onload: true };
+
+  document.querySelector('iframe[name="main"]').addEventListener("load", function () {
+    var path = "/";
+    var title = document.title;
+
+    try {
+      path = this.contentWindow.location.pathname;
+      title = this.contentDocument.title || title;
+    } catch (e) {
+      path = new URL(this.src, window.location.href).pathname;
+    }
+
+    var send = function () {
+      if (window.goatcounter && typeof window.goatcounter.count === "function") {
+        window.goatcounter.count({ path: path, title: title });
+      } else {
+        setTimeout(send, 100);
+      }
+    };
+    send();
+  });
+</script>
+  
 </body>
 </html>
