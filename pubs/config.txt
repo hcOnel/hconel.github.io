@@ -11,27 +11,35 @@ department_match = havacılık
 department_match = havacılık ve uzay
 only_department_papers = no
 
-Hasan Kurtaran ; inf-inf ; 0000-0002-2552-8616
-Tahir Durhasan ; inf-inf ; 0000-0001-5212-9170
-Ahmet Refah Torun ; inf-inf ; 0000-0001-7213-5228
-Hürrem Akbıyık ; inf-inf ; 0000-0002-1880-052X
-İsmail Sağlam ; inf-inf ; 0000-0002-1283-6396
-Touraj Farsadi ; inf-inf ; 0000-0002-9363-3805
-Hüseyin Can Önel ; inf-inf ; 0000-0002-4055-7706
-Majid Ahmaditehrani ; inf-inf ; 0000-0003-0860-4119
-Aykut Çetin ; inf-inf ; 0000-0002-2010-7847
-İlter Türkmenli ; inf-inf ; 0000-0003-3077-2071
-Serhat Onur Çakmak ; inf-inf ; 0000-0002-5316-264X
+İsmail Sağlam ; 2016-inf ; 0000-0002-1283-6396
+Hüseyin Can Önel ; 2016-inf ; 0000-0002-4055-7706
+İlter Türkmenli ; 2016-inf ; 0000-0003-3077-2071
+Serhat Onur Çakmak ; 2016-inf ; 0000-0002-5316-264X
+Haci Baran ; 2016-inf ; 0009-0006-0861-8296
+Seda Aysel Tepe ; 2017-inf ; 0000-0001-6887-2903
+Ahmet Refah Torun ; 2018-inf ; 0000-0001-7213-5228
+Tahir Durhasan ; 2018-inf ; 0000-0001-5212-9170
+Aykut Çetin ; 2019-inf ; 0000-0002-2010-7847
+Hürrem Akbıyık ; 2021-inf ; 0000-0002-1880-052X
+Yağız Kaplan ; 2022-inf ; 0009-0005-2767-5344
+Mahi Bilge Bilgin-Yılmaz ; 2022-inf ; 0009-0001-3628-4848
+Remzi Can Yılmaz ; 2022-inf ; 0000-0002-3616-0415
+Turaç (Touraj) Farsadi ; 2023-inf ; 0000-0002-9363-3805
+Majid Ahmaditehrani ; 2023-inf ; 0000-0003-0860-4119
+Ali Emirhan Eroğlu ; 2024-inf ; 0009-0002-7006-2875
+Hasan Kurtaran ; 2025-inf ; 0000-0002-2552-8616
 
-Ali Emirhan Eroğlu ; inf-inf ; 0009-0002-7006-2875
-Mahi Bilge Yılmaz ; inf-inf ; 0009-0001-3628-4848
-Remzi Can Yılmaz ; inf-inf ; 0000-0002-3616-0415
-Seda Tepe ; inf-inf ; 0000-0001-6887-2903
-Yağız Kaplan ; inf-inf ; 0009-0005-2767-5344
-Haci Baran ; inf-inf ; 
-
-İlyas Karasu ; inf-inf ; 0000-0003-3138-6236
-Ali Ruhşen Çete ; inf-inf ; 0000-0002-5877-422_
-Davood Asadi ; inf-inf ; 0000-0002-2066-6016
-Emine Avşar Aydın ; inf-inf ; 0000-0002-5068-2957
-Mustafa Açıkkar ; inf-inf ; 0000-0001-8888-4987
+Oktay Çiçek ; 2016-2025 ;
+Emine Avşar-Aydın ; 2016-2025 ; 0000-0002-5068-2957
+Serhat Dinleyen ; 2016-2022 ;
+Mustafa Açıkkar ; 2016-2021 ; 0000-0001-8888-4987
+Mehmet Burak Güzel ; 2017-2021 ; 0000-0002-7046-7146
+Aykut Sönmez ; 2017-2021 ;
+Tuğcan Dündar ; 2017-2019 ; 0000-0003-1374-8651
+Kurtuluş Buluş ; 2017-2019 ;
+Sevgi Erzen ; 2017-2018 ;
+İlyas Karasu ; 2018-2022 ; 0000-0003-3138-6236
+Ali Ruhşen Çete ; 2018-2022 ; 0000-0002-5877-4223
+Davood Asadihendoustani ; 2019-2025 ; 0000-0002-2066-6016
+Seid Hossein Pourtakdoust ; 2020-2021 ; 0000-0001-5717-6240
+Davood Asadi ; 2025-2026 ; 0000-0002-2066-6016
