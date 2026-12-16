@@ -7,6 +7,165 @@
 </head>
 <body>
 
+<h2>ATÜ Grades</h2>
+
+<p>
+To view your grades, sign in with your ATÜ student account ##@ogr.atu.edu.tr (handled securely by Google.)
+</p>
+
+<p id="who"></p>
+<div id="signin"></div>
+
+<form id="form" style="display:none" onsubmit="return false;">
+<p>
+Semester: <select id="semester"></select>
+&nbsp;
+Course: <select id="course"></select>
+&nbsp;
+<input type="submit" id="go" value="Show my grades">
+</p>
+</form>
+
+<div id="out"></div>
+
+<script>
+var CLIENT_ID = "299627025387-u5pl0cf9892ghu09adu0gn3933ad9kcb.apps.googleusercontent.com";
+var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwq8X43EBRpcvajc4uQ_PuszDBX5Bmt9lvAJaO20LsAX5O1AHk9CkCnorwdJlOQ5EU3qA/exec";
+var DOMAIN = "atu.edu.tr";
+
+var token = null, data = null;
+function $(id) { return document.getElementById(id); }
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function fmt(n) { return (Math.round(n * 100) / 100).toString(); }
+
+function call(req, done) {
+  req.token = token;
+  fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(req) })
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (res.expired) { signOut(); $('who').innerHTML = 'Please sign in again.'; return; }
+      if (res.wrongAccount) { signOut(); $('who').innerHTML = 'Grades are for @' + DOMAIN + ' accounts only.'; return; }
+      done(res);
+    })
+    .catch(function (e) { console.error(e); done({ error: 'Something went wrong (connection). Please try again.' }); });
+}
+
+function showSignIn() {
+  $('signin').style.display = 'block';
+  google.accounts.id.renderButton($('signin'), { type: 'standard', text: 'signin_with' });
+}
+
+function signOut() {
+  token = null; data = null;
+  google.accounts.id.disableAutoSelect();
+  $('who').innerHTML = '';
+  $('form').style.display = 'none';
+  $('out').innerHTML = '';
+  showSignIn();
+  return false;
+}
+
+function onSignIn(resp) {
+  token = resp.credential;
+  $('signin').style.display = 'none';
+  $('who').innerHTML = 'Loading...';
+  call({ action: 'options' }, function (res) {
+    if (res.error) { $('who').innerHTML = esc(res.error); return; }
+    data = res;
+    $('who').innerHTML = 'Signed in as <b>' + esc(res.email) + '</b>. ' +
+      '<a href="#" onclick="return signOut();">Sign out</a>';
+    if (!res.semesters.length) { $('out').innerHTML = '<p>No grades yet.</p>'; return; }
+    $('semester').innerHTML = res.semesters.map(function (s) {
+      return '<option>' + esc(s.name) + '</option>';
+    }).join('');
+    fillCourses();
+    $('form').style.display = 'block';
+  });
+}
+
+function fillCourses() {
+  var sem = data.semesters[$('semester').selectedIndex];
+  $('course').innerHTML = sem.courses.map(function (c) {
+    return '<option>' + esc(c) + '</option>';
+  }).join('');
+  $('out').innerHTML = '';
+}
+
+function chartHtml(c) {
+  var W = 520, H = 220, L = 34, R = 8, T = 10, B = 34;
+  var pw = W - L - R, ph = H - T - B, n = c.values.length;
+  var maxV = Math.max.apply(null, c.values), minV = Math.min.apply(null, c.values);
+  var top = (maxV <= 100 && maxV > 10) ? 100 : (Math.ceil(maxV / 10) * 10 || 1);
+  var bottom = Math.min(0, Math.floor(minV / 10) * 10);
+  function y(v) { return T + ph - (v - bottom) / (top - bottom) * ph; }
+  var step = pw / n, gap = Math.min(2, step * 0.25), bw = Math.max(step - gap, 0.5);
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:520px" font-family="Times New Roman, serif" font-size="13">';
+  for (var g = 0; g <= 4; g++) {
+    var gv = bottom + (top - bottom) * g / 4, gy = y(gv);
+    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '" stroke="#ddd"/>' +
+           '<text x="' + (L - 5) + '" y="' + (gy + 4) + '" text-anchor="end">' + fmt(gv) + '</text>';
+  }
+  var placed = false;
+  for (var i = 0; i < n; i++) {
+    var v = c.values[i], isMe = !placed && v === c.mine;
+    if (isMe) placed = true;
+    var x = L + i * step, yy = y(Math.max(v, bottom)), h = Math.max(y(bottom) - yy, 1);
+    svg += '<rect x="' + x + '" y="' + yy + '" width="' + bw + '" height="' + h + '" fill="' + (isMe ? 'black' : '#bbb') + '">' +
+           '<title>Rank ' + (i + 1) + ': ' + fmt(v) + '</title></rect>';
+  }
+  svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(bottom) + '" y2="' + y(bottom) + '" stroke="black"/>' +
+         '<text x="' + L + '" y="' + (H - 18) + '">1</text>' +
+         '<text x="' + (W - R) + '" y="' + (H - 18) + '" text-anchor="end">' + n + '</text>' +
+         '<text x="' + (L + pw / 2) + '" y="' + (H - 4) + '" text-anchor="middle">Rank</text></svg>';
+  var avg = c.values.reduce(function (a, b) { return a + b; }, 0) / n;
+  return '<h3>' + esc(c.label) + '</h3>' +
+         '<p>' + fmt(c.mine) + ' &middot; rank ' + c.rank + '/' + n + ' &middot; average ' + fmt(avg) + '</p>' + svg;
+}
+
+$('semester').onchange = fillCourses;
+$('course').onchange = function () { $('out').innerHTML = ''; };
+
+$('go').onclick = function () {
+  var btn = $('go');
+  btn.disabled = true; btn.value = 'Please wait...';
+  $('out').innerHTML = '';
+  call({ action: 'grades', semester: $('semester').value, course: $('course').value }, function (res) {
+    btn.disabled = false; btn.value = 'Show my grades';
+    if (res.error) { $('out').innerHTML = '<p>' + esc(res.error) + '</p>'; return; }
+    if (res.notFound) {
+      $('out').innerHTML = '<p>No grades found for <b>' + esc(data.email) + '</b> in ' + esc($('course').value) + '.</p>';
+      return;
+    }
+    var rows = res.fields.map(function (f) {
+      return '<tr><th>' + esc(f.label) + '</th><td>' + (esc(f.value) || '-') + '</td></tr>';
+    }).join('');
+    $('out').innerHTML = '<h3>' + esc(res.course) + ', ' + esc(res.semester) + '</h3>' +
+      '<table>' + rows + '</table>' +
+      '<p class="small">Updated ' + esc(new Date(res.updated).toLocaleString()) + '</p>' +
+      (res.charts || []).map(chartHtml).join('');
+  });
+};
+
+window.onload = function () {
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onSignIn, auto_select: false });
+  showSignIn();
+};
+</script>
+
+<p>
+Grades shown here are for information only.
+Official grades are those in <a href="https://obs.atu.edu.tr/" target="blank">ÖBS</a>, and may differ due to weighting or other adjustments.
+</p>
+
+<hr>
+
+
 <h2>Teaching</h2>
 
 <p><b>2025-26 Spring</b><br>
