@@ -389,9 +389,18 @@ def authors(w, ours):
     return ", ".join(x[1] for x in names)
 
 
+def hindex(ws):
+    c = sorted((w["cited_by_count"] or 0 for w in ws), reverse=True)
+    return str(sum(1 for i, x in enumerate(c) if x >= i + 1))
+
+
 def write(today, info, allw, cfg):
     e = html.escape
     uni = cfg["university"][0] if cfg["university"] else ""
+    note = "Only publications from each member's years in the department"
+    if cfg["only"] and uni:
+        note += " with %s affiliation" % uni
+    note += " are counted."
     TITLE = " - ".join(x for x in (cfg["department"], "Publications") if x)
     W = sorted(allw.values(), key=lambda w: (-(w.get("publication_year") or 0), (w["title"] or "").lower()))
     num = lambda v: '<td class="n">%s</td>' % (v if v else "")
@@ -400,8 +409,8 @@ def write(today, info, allw, cfg):
          '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>%s</title>\n<style>\n'
          'body{max-width:1280px;margin:auto;padding:8px}\ntable{border-collapse:collapse}\n'
          'td,th{border:1px solid #888;padding:2px 6px;vertical-align:top}\ntd.n{text-align:right}\n'
-         '</style>\n</head>\n<body>\n<h1>%s</h1>\n<p>%s</p>\n<p>Source: OpenAlex, SCImago (SJR). Updated %s.</p>\n'
-         % (e(TITLE), e(TITLE), e(uni), today.strftime("%d %b %Y"))]
+         '</style>\n</head>\n<body>\n<h1>%s</h1>\n<p>%s</p>\n<p>Source: OpenAlex, SCImago (SJR). Updated %s.</p>\n<p>%s</p>\n'
+         % (e(TITLE), e(TITLE), e(uni), today.strftime("%d %b %Y"), e(note))]
     o.append('<h2>Summary</h2>\n<table>\n<tr><th>Name</th><th>Years</th><th>ORCID</th><th>Publications</th><th>Articles</th>'
              '<th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Citations</th><th>h-index</th><th>i10</th></tr>\n')
     for name, orcid, a, mine in info:
@@ -417,7 +426,7 @@ def write(today, info, allw, cfg):
         o.append('<tr><td>%s</td><td>%s</td><td>%s</td>%s</tr>\n' % (
             e(name), yr, oc, "".join(num(v) for v in [str(len(m)), sum(w["kind"] == "Article" for w in m)]
             + [sum(w["q"] == q for w in m) for q in Q]
-            + [sum(w["cited_by_count"] for w in m), s.get("h_index"), s.get("i10_index")])))
+            + [sum(w["cited_by_count"] for w in m), hindex(m) if m else "", sum((w["cited_by_count"] or 0) >= 10 for w in m)])))
     o.append('<tr><th>Department</th><td></td><td></td>%s<td></td><td></td></tr>\n</table>\n' % "".join(
         num(v) for v in [len(W), sum(w["kind"] == "Article" for w in W)] + [sum(w["q"] == q for w in W) for q in Q]
         + [sum(w["cited_by_count"] for w in W)]))
