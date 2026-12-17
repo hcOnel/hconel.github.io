@@ -9,6 +9,7 @@
   body { margin: 0; text-align: center; }
   #setup { display: inline-block; text-align: left; margin-top: 1em; }
   #setup td { padding: 5px 8px; }
+  #setup b button { font-weight: bold; }
   #run { display: none; }
   #top { width: 90vw; margin: 3vh 5vw 1vh; border-collapse: collapse; }
   #top .l { text-align: left; }
@@ -53,9 +54,9 @@
 <h2>Exam timer</h2>
 <table>
 <tr><td>Announced start</td><td><select id="sh"></select> : <select id="sm"></select></td></tr>
-<tr><td>Duration</td><td><select id="dh"></select> h <select id="dm"></select> min <span id="pend"></span></td></tr>
+<tr><td>Duration</td><td><select id="dh"></select> h <select id="dm"></select> min</td></tr>
 <tr><td>No leave</td><td>first <input id="permit0" type="number" min="0" step="5" value="30" style="width:4em"> and last <input id="last0" type="number" min="0" step="1" value="5" style="width:4em"> min</td></tr>
-<tr><td></td><td><button id="go">Start</button></td></tr>
+<tr><td></td><td><button id="reset">Reset</button> <b><button id="go">Start</button></b></td></tr>
 </table>
 </div>
 
@@ -216,6 +217,12 @@ function poke() {
   idleTimer = setTimeout(function () { if (S) document.body.classList.add("idle"); }, 3000);
 }
 
+$("reset").onclick = function () {
+  var d = new Date(Math.round(Date.now() / (5 * MIN)) * 5 * MIN);
+  $("sh").value = d.getHours();
+  $("sm").value = d.getMinutes();
+};
+
 $("go").onclick = function () {
   var d = new Date();
   d.setHours(+$("sh").value, +$("sm").value, 0, 0);
@@ -245,7 +252,6 @@ $("back").onclick = function () {
   $("dm").value = S.dur % 60;
   $("permit0").value = S.permit;
   $("last0").value = S.last;
-  preEnd();
   S = null;
   localStorage.removeItem("examTimer");
   if (lock) { lock.release(); lock = null; }
@@ -281,12 +287,6 @@ function hands() {
   $("digital").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(sec);
 }
 
-function preEnd() {
-  var m = (+$("sh").value * 60 + +$("sm").value + +$("dh").value * 60 + +$("dm").value) % 1440;
-  $("pend").textContent = "(end: " + pad(Math.floor(m / 60)) + ":" + pad(m % 60) + ")";
-}
-["sh", "sm", "dh", "dm"].forEach(function (id) { $(id).onchange = preEnd; });
-preEnd();
 
 hands();
 setInterval(function () { tick(); hands(); }, 250);
