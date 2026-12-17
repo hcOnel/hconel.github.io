@@ -1,5 +1,5 @@
 import csv, datetime, html, io, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
- 
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SJR_DIR = os.path.join(HERE, "sjr")
 OUT = os.path.join(HERE, "index.html")
@@ -7,8 +7,8 @@ KEY = os.environ.get("OPENALEX_KEY", "").strip()
 UA = {"User-Agent": "Mozilla/5.0 (department publication list)"}
 SKIP = {"peer-review", "paratext", "erratum", "retraction", "supplementary-materials",
         "dataset", "preprint", "other", "grant", "standard", "libguides"}
- 
- 
+
+
 def get(url, tries=3):
     for i in range(tries):
         try:
@@ -23,16 +23,16 @@ def get(url, tries=3):
             err = e
             time.sleep(3 * (i + 1))
     raise err
- 
- 
+
+
 def why(e):
     try:
         body = e.read().decode("utf-8", "replace")[:300]
     except Exception:
         body = ""
     return "HTTP %d %s | %s" % (e.code, e.url.split("api_key")[0], body)
- 
- 
+
+
 def openalex(path, **params):
     url = "https://api.openalex.org/" + path + "?" + urllib.parse.urlencode(params)
     if KEY:
@@ -43,8 +43,8 @@ def openalex(path, **params):
                 raise
             print("WARNING: OpenAlex refused the API key (HTTP %d), trying without it" % e.code)
     return json.loads(get(url))
- 
- 
+
+
 def find_author(orcid):
     tries = [("authors/orcid:" + orcid, {}),
              ("authors/https://orcid.org/" + orcid, {}),
@@ -63,8 +63,8 @@ def find_author(orcid):
         if r.get("id"):
             return r
     return None
- 
- 
+
+
 def find_by_name(name, inst):
     tries = []
     if inst:
@@ -79,8 +79,8 @@ def find_by_name(name, inst):
         if r.get("results"):
             return max(r["results"], key=lambda x: x.get("works_count") or 0)
     return None
- 
- 
+
+
 def author(orcid, name="", inst=""):
     a = find_author(orcid) if orcid else find_by_name(name, inst)
     if a is None:
@@ -100,15 +100,15 @@ def author(orcid, name="", inst=""):
             break
         page += 1
     return a, works
- 
- 
+
+
 def fold(s):
     s = s.lower()
     for a, b in (("ı", "i"), ("i̇", "i"), ("ş", "s"), ("ç", "c"), ("ğ", "g"), ("ü", "u"), ("ö", "o"), ("â", "a"), ("&", "and")):
         s = s.replace(a, b)
     return " ".join("".join(c if c.isalnum() else " " for c in s).split())
- 
- 
+
+
 def read_config():
     cfg = {"university": [], "department": "", "only": False, "people": [], "inst": "I50379099", "dept": [], "only_dept": False}
     with open(os.path.join(HERE, "config.txt"), encoding="utf-8-sig") as f:
@@ -149,8 +149,8 @@ def read_config():
                 elif k == "only_university_papers":
                     cfg["only"] = v.lower() in ("yes", "y", "true", "1", "evet")
     return cfg
- 
- 
+
+
 def in_department(w, author_id, words, names, inst):
     for au in w.get("authorships") or []:
         if (au.get("author") or {}).get("id") != author_id:
@@ -162,8 +162,8 @@ def in_department(w, author_id, words, names, inst):
                 return True
         return False
     return False
- 
- 
+
+
 def at_university(w, author_id, names):
     for au in w.get("authorships") or []:
         if (au.get("author") or {}).get("id") != author_id:
@@ -172,20 +172,20 @@ def at_university(w, author_id, names):
         texts += au.get("raw_affiliation_strings") or []
         return any(n in fold(t) for t in texts for n in names)
     return False
- 
- 
+
+
 def issn_clean(s):
     return s.replace("-", "").strip().upper()
- 
- 
+
+
 def load_sjr(year):
     path = os.path.join(SJR_DIR, "%d.csv" % year)
     if not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as f:
         return {r[0]: r[1] for r in csv.reader(f)}
- 
- 
+
+
 def parse_sjr(raw):
     rows = list(csv.reader(io.StringIO(raw), delimiter=";"))
     if not rows or "Issn" not in rows[0]:
@@ -204,15 +204,15 @@ def parse_sjr(raw):
             if len(x) == 8 and (x not in out or r[qi] < out[x]):
                 out[x] = r[qi]
     return out if len(out) >= 1000 else None
- 
- 
+
+
 def save_sjr(year, out):
     os.makedirs(SJR_DIR, exist_ok=True)
     with open(os.path.join(SJR_DIR, "%d.csv" % year), "w", encoding="utf-8", newline="") as f:
         csv.writer(f).writerows(sorted(out.items()))
     print("SJR %d: %d journals saved" % (year, len(out)))
- 
- 
+
+
 def import_sjr_files():
     if not os.path.isdir(SJR_DIR):
         return
@@ -231,8 +231,8 @@ def import_sjr_files():
             continue
         save_sjr(int(m.group(0)), out)
         os.remove(path)
- 
- 
+
+
 def fetch_sjr(years):
     for year in years:
         if os.path.exists(os.path.join(SJR_DIR, "%d.csv" % year)):
@@ -245,8 +245,8 @@ def fetch_sjr(years):
         out = parse_sjr(raw.decode("utf-8-sig", "replace"))
         if out:
             save_sjr(year, out)
- 
- 
+
+
 def kind(w):
     t = w.get("type") or ""
     src = ((w.get("primary_location") or {}).get("source") or {})
@@ -259,15 +259,15 @@ def kind(w):
     if t in ("article", "review", "letter", "editorial"):
         return "Article" if src.get("type") == "journal" else "Other"
     return "Other"
- 
- 
+
+
 RANK = {"Article": 4, "Conference": 3, "Book": 3, "Thesis": 2, "Other": 1}
- 
- 
+
+
 def merge_duplicates(allw, info):
     def score(w):
         return (RANK.get(w["kind"], 0), bool(w.get("doi")), w.get("cited_by_count") or 0)
- 
+
     keys = {}
     canon = {}
     for k in sorted(allw, key=lambda k: score(allw[k]), reverse=True):
@@ -302,8 +302,8 @@ def merge_duplicates(allw, info):
                 seen.append(canon[k])
         new_info.append((name, orcid, a, seen))
     return out, new_info
- 
- 
+
+
 def main():
     today = datetime.date.today()
     cfg = read_config()
@@ -313,7 +313,8 @@ def main():
     for pname, orcid, y0, y1 in cfg["people"]:
         a, works = author(orcid, pname, cfg["inst"])
         if a is None:
-            print("WARNING: %s (%s) not found in OpenAlex, skipped" % (pname, orcid or "no ORCID"))
+            print("WARNING: %s (%s) not found in OpenAlex" % (pname, orcid or "no ORCID"))
+            info.append((pname, orcid, {"missing": True, "years": (y0, y1)}, []))
             continue
         a["years"] = (y0, y1)
         if not orcid:
@@ -345,7 +346,7 @@ def main():
         print("  kept %d" % len(mine))
         info.append((pname, orcid, a, mine))
         time.sleep(0.5)
-    if not info:
+    if not any(not a.get("missing") for _, _, a, _ in info):
         sys.exit("No faculty member could be read from OpenAlex. Page not changed.")
     allw, info = merge_duplicates(allw, info)
     years = sorted({w["publication_year"] for w in allw.values() if w.get("publication_year")})
@@ -370,8 +371,8 @@ def main():
         elif w["kind"] == "Article":
             w["q"] = "-"
     write(today, info, allw, cfg)
- 
- 
+
+
 def authors(w, ours):
     e = html.escape
     names = []
@@ -386,8 +387,8 @@ def authors(w, ours):
         keep = [x for i, x in enumerate(names) if i < 10 or x[0]]
         return ", ".join(x[1] for x in keep[:10]) + ", ... " + ", ".join(x[1] for x in keep[10:]) + " (%d authors)" % len(names)
     return ", ".join(x[1] for x in names)
- 
- 
+
+
 def write(today, info, allw, cfg):
     e = html.escape
     uni = cfg["university"][0] if cfg["university"] else ""
@@ -407,12 +408,14 @@ def write(today, info, allw, cfg):
         m = [allw[k] for k in mine]
         s = a.get("summary_stats") or {}
         oc = '<a href="https://orcid.org/%s">%s</a>' % (e(orcid), e(orcid)) if orcid else ""
+        if a.get("missing"):
+            oc += ("<br>" if oc else "") + "(no data found)"
         if a.get("by_name"):
             oc += "<br>(matched by name)"
         y0, y1 = a.get("years", (0, 9999))
         yr = "" if (y0, y1) == (0, 9999) else str(y0) if y0 == y1 else "%s–%s" % (y0 or "", "" if y1 == 9999 else y1)
         o.append('<tr><td>%s</td><td>%s</td><td>%s</td>%s</tr>\n' % (
-            e(name), yr, oc, "".join(num(v) for v in [len(m), sum(w["kind"] == "Article" for w in m)]
+            e(name), yr, oc, "".join(num(v) for v in [str(len(m)), sum(w["kind"] == "Article" for w in m)]
             + [sum(w["q"] == q for w in m) for q in Q]
             + [sum(w["cited_by_count"] for w in m), s.get("h_index"), s.get("i10_index")])))
     o.append('<tr><th>Department</th><td></td><td></td>%s<td></td><td></td></tr>\n</table>\n' % "".join(
@@ -438,7 +441,7 @@ def write(today, info, allw, cfg):
         if m or q in Q:
             o.append("<tr><td>%s</td>%s%s</tr>\n" % (lab, num(len(m) or "0"), num(sum(w["cited_by_count"] for w in m) or "0")))
     o.append("</table>\n")
-    ours = {a["id"] for _, _, a, _ in info}
+    ours = {a["id"] for _, _, a, _ in info if a.get("id")}
     o.append('<h2>Publications</h2>\n<table>\n<tr><th>Year</th><th>Authors</th><th>Type</th><th>Title</th>'
              '<th>Journal / venue</th><th>Q</th><th>Cit.</th></tr>\n')
     for w in W:
@@ -452,8 +455,7 @@ def write(today, info, allw, cfg):
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("".join(o))
     print("Wrote %d publications for %d people" % (len(W), len(info)))
- 
- 
+
+
 if __name__ == "__main__":
     main()
- 
