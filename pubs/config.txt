@@ -29,7 +29,7 @@ Majid Ahmaditehrani ; 2023-inf ; 0000-0003-0860-4119
 Ali Emirhan Eroğlu ; 2024-inf ; 0009-0002-7006-2875
 Hasan Kurtaran ; 2025-inf ; 0000-0002-2552-8616
 
-Oktay Çiçek ; 2016-2025 ;
+Oktay Çiçek ; 2016-2025 ; 0000-0002-4229-5543
 Emine Avşar-Aydın ; 2016-2025 ; 0000-0002-5068-2957
 Serhat Dinleyen ; 2016-2022 ;
 Mustafa Açıkkar ; 2016-2021 ; 0000-0001-8888-4987
@@ -37,7 +37,7 @@ Mehmet Burak Güzel ; 2017-2021 ; 0000-0002-7046-7146
 Aykut Sönmez ; 2017-2021 ;
 Tuğcan Dündar ; 2017-2019 ; 0000-0003-1374-8651
 Kurtuluş Buluş ; 2017-2019 ;
-Sevgi Erzen ; 2017-2018 ;
+Sevgi Erzen ; 2017-2018 ; 0000-0003-2976-383X
 İlyas Karasu ; 2018-2022 ; 0000-0003-3138-6236
 Ali Ruhşen Çete ; 2018-2022 ; 0000-0002-5877-4223
 Davood Asadihendoustani ; 2019-2026 ; 0000-0002-2066-6016
