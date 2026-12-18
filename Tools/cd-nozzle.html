@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Converging-Diverging Nozzle</title>
+<style>
+  #plots, #ctl { display: inline-block; vertical-align: bottom; }
+  #plots { width: 640px; max-width: 100%; }
+  canvas { display: block; width: 100%; height: auto; }
+  #c3 { touch-action: none; cursor: ns-resize; }
+  #ctl { margin-left: 1em; }
+  #ctl td { padding: 3px 6px; }
+  #ctl input[type=range] { width: 200px; }
+  #ctl button { width: 11em; margin: 3px 0; }
+  #state { font-weight: bold; }
+  small { color: #444; }
+  button { font: inherit; }
+</style>
+</head>
+<body>
+
+<h2>Converging-Diverging Nozzle</h2>
+
+<p id="state"></p>
+
+<div id="plots">
+<canvas id="c3" width="640" height="190" tabindex="0"></canvas>
+<canvas id="c2" width="640" height="190"></canvas>
+<canvas id="c1" width="640" height="190"></canvas>
+</div>
+<div id="ctl">
+<table>
+<tr><td><i>A<sub>e</sub>/A<sub>t</sub></i></td><td><input type="range" id="ae" min="1.05" max="10" step="0.05"></td><td id="aeV"></td></tr>
+<tr><td><i>C<sub>p</sub>/C<sub>v</sub></i></td><td><input type="range" id="ga" min="1.2" max="1.7" step="0.01"></td><td id="gaV"></td></tr>
+</table>
+<p>
+<button id="bC">Subsonic choked</button><br>
+<button id="bS">Shock at exit</button><br>
+<button id="bD">Design</button>
+</p>
+</div>
+
+<hr>
+<p><small>Version 1.1 Copyright William Devenport, Virginia Tech, 1/26/18<br>
+<a href="https://devenport.aoe.vt.edu/aoe3114/CD%20Nozzle%20Sim/">https://devenport.aoe.vt.edu/aoe3114/CD%20Nozzle%20Sim/</a><br>
+Minor modifications to variable names to match the textbook (Anderson), H.C.Onel, 3/10/24</small></p>
+
+<script>
+var flow = { g: 1.4, xmax: 10, aeat: 3, pbpc: 1 };
+var XL = [-3, 12];
+
+function aas(m, g) { return 1 / m * Math.pow(2 / (g + 1) * (1 + (g - 1) / 2 * m * m), (g + 1) / 2 / (g - 1)); }
+function pp0(m, g) { return Math.pow(1 + (g - 1) / 2 * m * m, -g / (g - 1)); }
+function p02p01(m, g) { return Math.pow((g + 1) * m * m / ((g - 1) * m * m + 2), g / (g - 1)) * Math.pow((g + 1) / (2 * g * m * m - (g - 1)), 1 / (g - 1)); }
+function p2p1(m, g) { return 1 + 2 * g / (g + 1) * (m * m - 1); }
+function nu(m, g) { return Math.sqrt((g + 1) / (g - 1)) * Math.atan(Math.sqrt((g - 1) / (g + 1) * (m * m - 1))) - Math.atan(Math.sqrt(m * m - 1)); }
+function m_pp0(r, g) { return Math.sqrt((Math.pow(r, -(g - 1) / g) - 1) * 2 / (g - 1)); }
+
+function m_aas(a, g, sup) {
+  if (a < 1) return NaN;
+  if (a === 1) return 1;
+  var m0 = 1, m1 = sup ? 1e5 : 1e-5, k = 0;
+  while (Math.abs(m1 - m0) > 1e-6 && k++ < 5000) {
+    m0 = m1;
+    var f = aas(m0, g) - a;
+    var fp = Math.pow(2 / (g + 1) * (1 + (g - 1) / 2 * m0 * m0), (g + 1) / 2 / (g - 1) - 1) - aas(m0, g) / m0;
+    m1 = m0 - f / fp;
+    if (m1 < 0) m1 = m0 / 2;
+  }
+  return m1;
+}
+
+function m_p02p01(r, g) {
+  if (r < 0 || r > 1) return NaN;
+  if (r === 1) return 1;
+  var eps = 1e-4, m0 = 1, m1 = 2, k = 0;
+  while (Math.abs(m1 - m0) > eps && k++ < 500) {
+    m0 = m1;
+    var f = p02p01(m0, g) - r, f1 = p02p01(m0 + eps, g) - r;
+    m1 = m0 - f / ((f1 - f) / eps);
+  }
+  return m1;
+}
+
+function exitMach(pbpc, aeat, g) {
+  var pC = pp0(m_aas(aeat, g, 0), g);
+  var mD = m_aas(aeat, g, 1), pD = pp0(mD, g);
+  var pS = p2p1(mD, g) * pD;
+  if (pbpc >= 1) return 0;
+  if (pbpc >= pC) return m_pp0(pbpc, g);
+  if (pbpc > pS) return Math.sqrt(-1 / (g - 1) + Math.sqrt(1 / ((g - 1) * (g - 1)) + 2 / (g - 1) * Math.pow(2 / (g + 1), (g + 1) / (g - 1)) / (aeat * aeat) / (pbpc * pbpc)));
+  return mD;
+}
+
+function rgb(r, g, b) {
+  function c(v) { return Math.round(255 * Math.min(1, Math.max(0, v))); }
+  return 'rgb(' + c(r) + ',' + c(g) + ',' + c(b) + ')';
+}
+
+function niceStep(range, n) {
+  var raw = range / n, p = Math.pow(10, Math.floor(Math.log10(raw))), s = raw / p;
+  return (s < 1.5 ? 1 : s < 3 ? 2 : s < 7 ? 5 : 10) * p;
+}
+
+function Axes(id, ylim, ylabel, minor) {
+  var cv = document.getElementById(id), dpr = window.devicePixelRatio || 1;
+  var W = 640, H = 190;
+  cv.width = W * dpr; cv.height = H * dpr;
+  var c = cv.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  var L = 55, R = 52, T = 22, B = 26, pw = W - L - R, ph = H - T - B;
+  var ax = {
+    c: c,
+    X: function (x) { return L + (x - XL[0]) / (XL[1] - XL[0]) * pw; },
+    Y: function (y) { return T + ph - (y - ylim[0]) / (ylim[1] - ylim[0]) * ph; }
+  };
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  var xs = 2, ys = niceStep(ylim[1] - ylim[0], 5), v;
+  c.lineWidth = 1;
+  if (minor) {
+    c.strokeStyle = '#eee';
+    for (v = Math.ceil(XL[0] / (xs / 4)) * xs / 4; v <= XL[1]; v += xs / 4) line(c, ax.X(v), T, ax.X(v), T + ph);
+    for (v = 0; v <= ylim[1] + 1e-9; v += ys / 5) line(c, L, ax.Y(v), L + pw, ax.Y(v));
+  }
+  c.strokeStyle = '#ccc';
+  for (v = Math.ceil(XL[0] / xs) * xs; v <= XL[1]; v += xs) line(c, ax.X(v), T, ax.X(v), T + ph);
+  for (v = 0; v <= ylim[1] + 1e-9; v += ys) line(c, L, ax.Y(v), L + pw, ax.Y(v));
+  c.save();
+  c.beginPath(); c.rect(L, T, pw, ph); c.clip();
+  ax.track = L + pw + 18;
+  ax.finish = function () {
+    c.restore();
+    c.strokeStyle = '#000'; c.lineWidth = 1; c.setLineDash([]);
+    c.strokeRect(L + 0.5, T + 0.5, pw, ph);
+    c.fillStyle = '#000'; c.font = '13px serif';
+    c.textAlign = 'center'; c.textBaseline = 'top';
+    for (v = Math.ceil(XL[0] / xs) * xs; v <= XL[1]; v += xs) c.fillText(String(v), ax.X(v), T + ph + 4);
+    c.textAlign = 'right'; c.textBaseline = 'middle';
+    for (v = 0; v <= ylim[1] + 1e-9; v += ys) c.fillText(String(+v.toFixed(3)), L - 4, ax.Y(v));
+    c.save(); c.translate(14, T + ph / 2); c.rotate(-Math.PI / 2);
+    c.textAlign = 'center'; c.font = 'italic 13px serif';
+    c.fillText(ylabel, 0, 0); c.restore();
+  };
+  return ax;
+}
+
+function line(c, x1, y1, x2, y2) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+
+function poly(ax, xs, ys, fill) {
+  var c = ax.c; c.beginPath();
+  for (var i = 0; i < xs.length; i++) c[i ? 'lineTo' : 'moveTo'](ax.X(xs[i]), ax.Y(ys[i]));
+  c.closePath(); c.fillStyle = fill; c.fill();
+}
+
+function curve(ax, xs, ys, color, w, dash) {
+  var c = ax.c, on = false;
+  c.strokeStyle = color; c.lineWidth = w; c.setLineDash(dash || []);
+  c.beginPath();
+  for (var i = 0; i < xs.length; i++) {
+    if (!isFinite(ys[i])) { on = false; continue; }
+    c[on ? 'lineTo' : 'moveTo'](ax.X(xs[i]), ax.Y(ys[i])); on = true;
+  }
+  c.stroke(); c.setLineDash([]);
+}
+
+function fmt(v) { return String(+v.toPrecision(4)); }
+
+function flowplot() {
+  var g = flow.g, aeat = flow.aeat, xmax = flow.xmax, pbpc = flow.pbpc;
+  var x = [], y = [], i, n;
+  for (i = 0; i <= 30; i++) { var a = -3 + i * 0.1; x.push(a); y.push(1 + a * a / 4.5); }
+  x[30] = 0; y[30] = 1;
+  for (i = 0; i <= 1000; i++) { var b = i * 0.01; x.push(b); y.push(Math.tanh(2 * b / xmax) / Math.tanh(2) * (aeat - 1) + 1); }
+  n = x.length;
+  var xe = x[n - 1], ye = y[n - 1];
+
+  var meD = m_aas(aeat, g, 1);
+  var pbpcD = pp0(meD, g); flow.pbpcD = pbpcD;
+  var meC = m_aas(aeat, g, 0);
+  var pbpcC = pp0(meC, g); flow.pbpcC = pbpcC;
+  var pbpcS = p2p1(meD, g) * pbpcD; flow.pbpcS = pbpcS;
+
+  var ymax = Math.max(3, ye * 1.5);
+  var a1x = Axes('c1', [0, ymax], 'A/At', false);
+  poly(a1x, x.concat([xe, x[0]]), y.concat([ymax, ymax]), rgb(0.85, 0.85, 0.85));
+
+  var m = new Array(n), ppc = new Array(n), state, extra = null;
+  var flowEndY = ye;
+
+  if (pbpc >= pbpcC) {
+    if (pbpc >= 1) {
+      for (i = 0; i < n; i++) { m[i] = 0; ppc[i] = 1; }
+      state = 'No Flow';
+    } else {
+      var aeas = aas(m_pp0(pbpc, g), g);
+      for (i = 0; i < n; i++) {
+        var r = y[i] * aeas / aeat;
+        m[i] = r <= 1 ? 1 : m_aas(r, g, 0);
+        ppc[i] = pp0(m[i], g);
+      }
+      state = 'Subsonic Flow';
+    }
+  } else if (pbpc <= pbpcS) {
+    for (i = 0; i < n; i++) { m[i] = m_aas(y[i], g, x[i] < 0 ? 0 : 1); ppc[i] = pp0(m[i], g); }
+    if (pbpc > pbpcD && pbpc < pbpcS) {
+      state = 'Overexpanded Flow';
+      var xi = pbpc / pp0(m[n - 1], g), mm = m[n - 1];
+      var beta = Math.asin(Math.sqrt(((g + 1) * xi + (g - 1)) / 2 / g / (mm * mm)));
+      var q = (xi - 1) / (g * mm * mm - xi + 1);
+      var delta = Math.atan(Math.sqrt(q * q * (2 * g * mm * mm - (g - 1) - (g + 1) * xi) / ((g + 1) * xi + (g - 1))));
+      flowEndY = ye - (XL[1] - xe) * Math.tan(delta);
+      extra = function () {
+        var cb = 1 / Math.tan(beta), mn = meD * Math.sin(beta), th = Math.tanh(mn - 1);
+        var col = rgb(0.85, 0.85 - 0.85 * th, 1 - th);
+        curve(a1x, [xe, xe + ye / 2 * cb], [ye, ye / 2], col, mn * 1.3);
+        curve(a1x, [xe + ye / 2 * cb, xe + ye * cb], [ye / 2, 0], col, mn * 1.3, [2, 3]);
+      };
+    } else if (pbpc === pbpcD) {
+      state = 'Design Condition';
+    } else if (pbpc < pbpcD) {
+      state = 'Underexpanded Flow';
+      var mA = meD, mB = m_pp0(pbpc, g), theta = nu(mB, g) - nu(mA, g);
+      var mu1 = Math.asin(1 / mA), mu2 = Math.asin(1 / mB) - theta;
+      flowEndY = ye + (XL[1] - xe) * Math.tan(theta);
+      extra = function () {
+        var fx = [xe, xe + ye / Math.tan(mu1), xe + ye / Math.tan(mu2)], fy = [ye, 0, 0];
+        if (mu2 < 0) { fx = [xe, XL[1], XL[1]]; fy = [ye, ye - (XL[1] - xe) * Math.tan(mu1), ye - (XL[1] - xe) * Math.tan(mu2)]; }
+        var th = Math.tanh(mB - mA);
+        poly(a1x, fx, fy, rgb(0.85 - 0.85 * th, 0.85, 1 - th));
+      };
+    } else {
+      state = 'Shock at Exit';
+      extra = function () {
+        var th = Math.tanh(meD - 1);
+        curve(a1x, [xe, xe], [0, ye], rgb(0.85, 0.85 - 0.85 * th, 1 - th), meD * 1.3);
+      };
+    }
+  } else {
+    var pep02 = pp0(exitMach(pbpc, aeat, g), g);
+    var p02pc = pbpc / pep02;
+    var m1 = m_p02p01(p02pc, g);
+    var a1 = aas(m1, g), lastMd = -1, firstDn = -1;
+    for (i = 0; i < n; i++) {
+      if (x[i] < 0) m[i] = m_aas(y[i], g, 0);
+      else if (y[i] < a1) { m[i] = m_aas(y[i], g, 1); lastMd = i; }
+      else { m[i] = m_aas(y[i] * p02pc, g, 0); if (firstDn < 0) firstDn = i; }
+      ppc[i] = pp0(m[i], g) * (x[i] >= 0 && y[i] >= a1 ? p02pc : 1);
+    }
+    var xs = firstDn < 0 ? xe : x[lastMd] + (a1 - y[lastMd]) / (y[firstDn] - y[lastMd]) * (x[firstDn] - x[lastMd]);
+    state = 'Shock in Nozzle';
+    extra = function () {
+      var th = Math.tanh(m1 - 1);
+      curve(a1x, [xs, xs], [0, a1], rgb(1, 1 - th, 1 - th), m1 * 1.3);
+    };
+  }
+
+  if (pbpc < 1) poly(a1x, x.concat([XL[1], XL[1], XL[0]]), y.concat([flowEndY, 0, 0]), rgb(0.85, 0.85, 1));
+  if (extra) extra();
+  curve(a1x, x, y, '#000', 1);
+  curve(a1x, [xe, xe], [ye, ymax], '#000', 1);
+  a1x.finish();
+
+  var a2x = Axes('c2', [0, 5.5], 'M', true);
+  curve(a2x, x, m, '#00f', 1.3);
+  a2x.finish();
+
+  var a3x = Axes('c3', [0, 1], 'p/p0', true);
+  curve(a3x, x, ppc, '#00f', 1.3);
+  curve(a3x, [xe, XL[1] - 0.5], [ppc[n - 1], pbpc], '#00f', 1.3, [2, 3]);
+  curve(a3x, [XL[1] - 0.5, XL[1]], [pbpc, pbpc], '#00f', 1.3);
+  a3x.finish();
+  var c3 = a3x.c, tx = a3x.track, ty = a3x.Y(pbpc);
+  c3.strokeStyle = '#000'; c3.lineWidth = 1;
+  line(c3, tx, a3x.Y(1), tx, a3x.Y(0));
+  for (var t = 0; t <= 1.0001; t += 0.2) line(c3, tx - 3, a3x.Y(t), tx + 3, a3x.Y(t));
+  c3.fillStyle = '#ddd'; c3.fillRect(tx - 8, ty - 4, 16, 8); c3.strokeRect(tx - 8 + 0.5, ty - 4 + 0.5, 15, 7);
+  c3.fillStyle = '#000'; c3.font = 'italic 13px serif'; c3.textAlign = 'left'; c3.textBaseline = 'bottom';
+  c3.fillText('Pb/P0', tx - 12, a3x.Y(1) - 0);
+  c3.font = '13px serif'; c3.textBaseline = 'middle';
+  c3.fillText(fmt(pbpc), tx + 10, Math.min(Math.max(ty, a3x.Y(1) + 14), a3x.Y(0) + 4));
+  P = a3x;
+
+  document.getElementById('state').textContent = state;
+  document.getElementById('aeV').textContent = fmt(flow.aeat);
+  document.getElementById('gaV').textContent = fmt(flow.g);
+  document.getElementById('ae').value = flow.aeat;
+  document.getElementById('ga').value = flow.g;
+}
+
+var P, cv3 = document.getElementById('c3'), drag = false;
+function setPb(v) { flow.pbpc = Math.min(1, Math.max(0.00001, v)); flowplot(); }
+function fromEvent(e) {
+  var r = cv3.getBoundingClientRect(), k = 640 / r.width;
+  return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
+}
+function yToPb(y) { return (P.Y(0) - y) / (P.Y(0) - P.Y(1)); }
+cv3.onpointerdown = function (e) {
+  var q = fromEvent(e);
+  if (q.x < P.track - 15) return;
+  drag = true; cv3.setPointerCapture(e.pointerId); setPb(yToPb(q.y));
+};
+cv3.onpointermove = function (e) { if (drag) setPb(yToPb(fromEvent(e).y)); };
+cv3.onpointerup = cv3.onpointercancel = function () { drag = false; };
+cv3.onkeydown = function (e) {
+  var d = { ArrowUp: 0.005, ArrowRight: 0.005, ArrowDown: -0.005, ArrowLeft: -0.005, PageUp: 0.1, PageDown: -0.1 }[e.key];
+  if (d) { e.preventDefault(); setPb(flow.pbpc + d); }
+};
+document.getElementById('ae').oninput = function () { flow.aeat = +this.value; flowplot(); };
+document.getElementById('ga').oninput = function () { flow.g = +this.value; flowplot(); };
+document.getElementById('bD').onclick = function () { flow.pbpc = flow.pbpcD; flowplot(); };
+document.getElementById('bC').onclick = function () { flow.pbpc = flow.pbpcC; flowplot(); };
+document.getElementById('bS').onclick = function () { flow.pbpc = flow.pbpcS; flowplot(); };
+flowplot();
+</script>
+
+</body>
+</html>
