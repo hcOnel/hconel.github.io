@@ -8,7 +8,8 @@
   html, body { height: 100%; margin: 0; }
   #page { display: flex; flex-direction: column; max-width: 1100px;
           margin: 0 auto; height: 100vh; height: 100dvh; }
-  h1 { font-size: 1.3em; margin: 8px; }
+  #top { display: flex; align-items: center; justify-content: space-between; margin: 8px; }
+  h1 { font-size: 1.3em; margin: 0; }
   #row { display: flex; flex: 1; min-height: 0; border-top: 1px solid gray; }
 
   #menu { width: 7.5em; padding: 8px; border-right: 1px solid gray; overflow-y: auto; }
@@ -29,7 +30,10 @@
 <body>
 <div id="page">
 
+<div id="top">
 <h1>Hüseyin C. Önel's Personal Webpage</h1>
+<button onclick="refreshFrame()">[Refresh]</button>
+</div>
 <button id="menubtn" onclick="toggleMenu()">Show menu</button>
 
 <div id="row">
