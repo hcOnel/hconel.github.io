@@ -32,9 +32,9 @@
 
 <div id="top">
 <h1>Hüseyin C. Önel's Personal Webpage</h1>
-<button onclick="refreshFrame()">Refresh</button>
+<button type="button" onclick="refreshFrame()">Refresh</button>
 </div>
-<button id="menubtn" onclick="toggleMenu()">Show menu</button>
+<button type="button" id="menubtn" onclick="toggleMenu()">Show menu</button>
 
 <div id="row">
 
@@ -43,13 +43,9 @@
 <a href="bio.html" target="main">Bio</a>
 <a href="activity.html" target="main">Activity</a>
 <a href="publications.html" target="main">Publications</a>
-
 <a href="projects.html" target="main">Projects</a>
-    
 <a href="bookmarks.html" target="main">Bookmarks</a>
-
 <a href="teaching.html" target="main">Teaching</a>
-
 
 <details>
 <summary>Tools</summary>
@@ -57,15 +53,26 @@
 <a href="Tools/exam-timer.html" target="main" class="sub">Exam timer</a>
 <a href="pubs/index.html" target="main" class="sub">ATÜ AER Publication Tracker</a>
 </details>
-  
 </div>
 
-<iframe name="main" src="bio.html" title="Main" allowfullscreen></iframe>
+<iframe id="main" name="main" src="bio.html" title="Main" allowfullscreen></iframe>
 
 </div>
 </div>
 
 <script>
+function refreshFrame() {
+  var frame = document.getElementById("main");
+  if (!frame) return;
+
+  try {
+    frame.contentWindow.location.reload();
+  } catch (err) {
+    // Fallback if cross-origin blocks contentWindow.location.reload()
+    frame.src = frame.src;
+  }
+}
+
 function toggleMenu() {
   var m = document.getElementById("menu");
   var open = m.classList.toggle("open");
@@ -78,6 +85,5 @@ document.querySelectorAll("#menu a").forEach(function (a) {
 });
 </script>
 
-  
 </body>
 </html>
