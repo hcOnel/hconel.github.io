@@ -110,7 +110,7 @@ def fold(s):
 
 
 def read_config():
-    cfg = {"university": [], "department": "", "only": False, "people": [], "inst": "I50379099", "dept": [], "only_dept": False}
+    cfg = {"university": [], "department": "", "only": False, "people": [], "inst": "I50379099", "dept": [], "only_dept": False, "others": True}
     with open(os.path.join(HERE, "config.txt"), encoding="utf-8-sig") as f:
         for line in f:
             line = line.strip()
@@ -146,22 +146,56 @@ def read_config():
                     cfg["dept"].append(fold(v))
                 elif k == "only_department_papers":
                     cfg["only_dept"] = v.lower() in ("yes", "y", "true", "1", "evet")
+                elif k == "include_others":
+                    cfg["others"] = v.lower() in ("yes", "y", "true", "1", "evet")
                 elif k == "only_university_papers":
                     cfg["only"] = v.lower() in ("yes", "y", "true", "1", "evet")
     return cfg
 
 
+def dept_authorship(au, words, names, inst):
+    here = any((i.get("id") or "").endswith("/" + inst) for i in au.get("institutions") or []) if inst else False
+    for t in au.get("raw_affiliation_strings") or []:
+        t = fold(t)
+        if any(d in t for d in words) and (here or any(n in t for n in names)):
+            return True
+    return False
+
+
 def in_department(w, author_id, words, names, inst):
     for au in w.get("authorships") or []:
-        if (au.get("author") or {}).get("id") != author_id:
-            continue
-        here = any((i.get("id") or "").endswith("/" + inst) for i in au.get("institutions") or []) if inst else False
-        for t in au.get("raw_affiliation_strings") or []:
-            t = fold(t)
-            if any(d in t for d in words) and (here or any(n in t for n in names)):
-                return True
-        return False
+        if (au.get("author") or {}).get("id") == author_id:
+            return dept_authorship(au, words, names, inst)
     return False
+
+
+def discover(cfg, names, known):
+    found = {}
+    if not (cfg["others"] and cfg["dept"] and cfg["inst"]):
+        return found
+    for word in cfg["dept"]:
+        page = 1
+        while True:
+            try:
+                r = openalex("works", filter="institutions.id:%s,raw_affiliation_strings.search:%s" % (cfg["inst"], word),
+                             per_page=200, page=page,
+                             select="id,doi,title,publication_year,type,cited_by_count,counts_by_year,primary_location,authorships")
+            except urllib.error.HTTPError as e:
+                print("  department search failed: " + why(e))
+                break
+            for w in r["results"]:
+                for au in w.get("authorships") or []:
+                    a = au.get("author") or {}
+                    if not a.get("id") or a["id"] in known or not dept_authorship(au, cfg["dept"], names, cfg["inst"]):
+                        continue
+                    p = found.setdefault(a["id"], {"a": {"id": a["id"], "display_name": a.get("display_name"),
+                                                        "orcid": a.get("orcid"), "found": True}, "works": {}})
+                    p["works"][w["id"]] = w
+            if not KEY or page * 200 >= r["meta"]["count"] or not r["results"]:
+                break
+            page += 1
+        time.sleep(0.5)
+    return found
 
 
 def at_university(w, author_id, names):
@@ -346,6 +380,25 @@ def main():
         print("  kept %d" % len(mine))
         info.append((pname, orcid, a, mine))
         time.sleep(0.5)
+    known = {a.get("id") for _, _, a, _ in info if a.get("id")}
+    others = discover(cfg, names, known)
+    for aid, p in sorted(others.items(), key=lambda x: fold(x[1]["a"]["display_name"] or "")):
+        a = p["a"]
+        pname = a["display_name"] or aid
+        mine = []
+        for k, w in p["works"].items():
+            if (w.get("type") or "") in SKIP or not w.get("title"):
+                continue
+            w["kind"] = kind(w)
+            if k not in allw:
+                w["who"] = []
+                allw[k] = w
+            if pname not in allw[k]["who"]:
+                allw[k]["who"].append(pname)
+            mine.append(k)
+        if mine:
+            print("%s: found by department affiliation, %d works" % (pname, len(mine)))
+            info.append((pname, (a.get("orcid") or "").rsplit("/", 1)[-1], a, mine))
     if not any(not a.get("missing") for _, _, a, _ in info):
         sys.exit("No faculty member could be read from OpenAlex. Page not changed.")
     allw, info = merge_duplicates(allw, info)
@@ -401,6 +454,9 @@ def write(today, info, allw, cfg):
     if cfg["only"] and uni:
         note += " with %s affiliation" % uni
     note += " are counted."
+    if cfg["others"] and cfg["dept"]:
+        note += " Authors not in the list are also included for papers whose affiliation names both %s and the %s department." % (
+            uni or "the university", cfg["department"] or "")
     TITLE = " - ".join(x for x in (cfg["department"], "Publications") if x)
     W = sorted(allw.values(), key=lambda w: (-(w.get("publication_year") or 0), (w["title"] or "").lower()))
     num = lambda v: '<td class="n">%s</td>' % (v if v else "")
@@ -413,7 +469,11 @@ def write(today, info, allw, cfg):
          % (e(TITLE), e(TITLE), e(uni), today.strftime("%d %b %Y"), e(note))]
     o.append('<h2>Summary</h2>\n<table>\n<tr><th>Name</th><th>Years</th><th>ORCID</th><th>Publications</th><th>Articles</th>'
              '<th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Citations</th><th>h-index</th><th>i10</th></tr>\n')
+    sep = False
     for name, orcid, a, mine in info:
+        if a.get("found") and not sep:
+            o.append('<tr><th colspan="12">Others with %s department affiliation</th></tr>\n' % e(cfg["department"] or "the"))
+            sep = True
         m = [allw[k] for k in mine]
         s = a.get("summary_stats") or {}
         oc = '<a href="https://orcid.org/%s">%s</a>' % (e(orcid), e(orcid)) if orcid else ""
