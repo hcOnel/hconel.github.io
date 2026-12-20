@@ -110,7 +110,7 @@ def fold(s):
 
 
 def read_config():
-    cfg = {"university": [], "department": "", "only": False, "people": [], "inst": "I50379099", "dept": [], "only_dept": False, "others": True}
+    cfg = {"university": [], "department": "", "only": False, "people": [], "inst": "I50379099", "dept": [], "only_dept": False, "others": True, "title": "", "criteria": []}
     with open(os.path.join(HERE, "config.txt"), encoding="utf-8-sig") as f:
         for line in f:
             line = line.strip()
@@ -146,6 +146,10 @@ def read_config():
                     cfg["dept"].append(fold(v))
                 elif k == "only_department_papers":
                     cfg["only_dept"] = v.lower() in ("yes", "y", "true", "1", "evet")
+                elif k == "title":
+                    cfg["title"] = v
+                elif k == "criteria":
+                    cfg["criteria"].append(v)
                 elif k == "include_others":
                     cfg["others"] = v.lower() in ("yes", "y", "true", "1", "evet")
                 elif k == "only_university_papers":
@@ -450,14 +454,10 @@ def hindex(ws):
 def write(today, info, allw, cfg):
     e = html.escape
     uni = cfg["university"][0] if cfg["university"] else ""
-    note = "Only publications from each member's years in the department"
-    if cfg["only"] and uni:
-        note += " with %s affiliation" % uni
-    note += " are counted."
-    if cfg["others"] and cfg["dept"]:
-        note += " Authors not in the list are also included for papers whose affiliation names both %s and the %s department." % (
-            uni or "the university", cfg["department"] or "")
-    TITLE = " - ".join(x for x in (cfg["department"], "Publications") if x)
+    crit = cfg["criteria"] or ["Academic Staff, within years in dept%s." % (", affiliated with " + uni if cfg["only"] and uni else "")]
+    if not cfg["criteria"] and cfg["others"] and cfg["dept"]:
+        crit.append("Non-staff authors are also included for papers where the %s department is specified as affiliation." % (cfg["department"] or ""))
+    TITLE = cfg["title"] or " - ".join(x for x in (cfg["department"], "Publications") if x)
     W = sorted(allw.values(), key=lambda w: (-(w.get("publication_year") or 0), (w["title"] or "").lower()))
     num = lambda v: '<td class="n">%s</td>' % (v if v else "")
     Q = ("Q1", "Q2", "Q3", "Q4")
@@ -465,14 +465,17 @@ def write(today, info, allw, cfg):
          '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>%s</title>\n<style>\n'
          'body{max-width:1280px;margin:auto;padding:8px}\ntable{border-collapse:collapse}\n'
          'td,th{border:1px solid #888;padding:2px 6px;vertical-align:top}\ntd.n{text-align:right}\n'
-         '</style>\n</head>\n<body>\n<h1>%s</h1>\n<p>%s</p>\n<p>Source: OpenAlex, SCImago (SJR). Updated %s.</p>\n<p>%s</p>\n'
-         % (e(TITLE), e(TITLE), e(uni), today.strftime("%d %b %Y"), e(note))]
+         '</style>\n</head>\n<body>\n<h1>%s</h1>\n%s<p>Source: OpenAlex, SCImago (SJR). Updated %s.</p>\n<p>Criteria:</p>\n<ul>\n%s</ul>\n'
+         % (e(TITLE), e(TITLE), "" if cfg["title"] or not uni else "<p>%s</p>\n" % e(uni), today.strftime("%d %b %Y"),
+            "".join("<li>%s</li>\n" % e(c) for c in crit))]
     o.append('<h2>Summary</h2>\n<table>\n<tr><th>Name</th><th>Years</th><th>ORCID</th><th>Publications</th><th>Articles</th>'
              '<th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Citations</th><th>h-index</th><th>i10</th></tr>\n')
     sep = False
+    if any(not a.get("found") for _, _, a, _ in info):
+        o.append('<tr><th colspan="12">Academic Staff</th></tr>\n')
     for name, orcid, a, mine in info:
         if a.get("found") and not sep:
-            o.append('<tr><th colspan="12">Others with %s department affiliation</th></tr>\n' % e(cfg["department"] or "the"))
+            o.append('<tr><th colspan="12">Other Dept affiliates</th></tr>\n')
             sep = True
         m = [allw[k] for k in mine]
         s = a.get("summary_stats") or {}
@@ -487,7 +490,7 @@ def write(today, info, allw, cfg):
             e(name), yr, oc, "".join(num(v) for v in [str(len(m)), sum(w["kind"] == "Article" for w in m)]
             + [sum(w["q"] == q for w in m) for q in Q]
             + [sum(w["cited_by_count"] for w in m), hindex(m) if m else "", sum((w["cited_by_count"] or 0) >= 10 for w in m)])))
-    o.append('<tr><th>Department</th><td></td><td></td>%s<td></td><td></td></tr>\n</table>\n' % "".join(
+    o.append('<tr><th>Department Total</th><td></td><td></td>%s<td></td><td></td></tr>\n</table>\n' % "".join(
         num(v) for v in [len(W), sum(w["kind"] == "Article" for w in W)] + [sum(w["q"] == q for w in W) for q in Q]
         + [sum(w["cited_by_count"] for w in W)]))
     cites = {}
