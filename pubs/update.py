@@ -464,18 +464,18 @@ def write(today, info, allw, cfg):
     o = ['<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<base target="_blank">\n'
          '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>%s</title>\n<style>\n'
          'body{max-width:1280px;margin:auto;padding:8px}\ntable{border-collapse:collapse}\n'
-         'td,th{border:1px solid #888;padding:2px 6px;vertical-align:top}\ntd.n{text-align:right}\n'
-         '</style>\n</head>\n<body>\n<h1>%s</h1>\n%s<p>Source: OpenAlex, SCImago (SJR). Updated %s.</p>\n<p>Criteria:</p>\n<ul>\n%s</ul>\n'
+         'td,th{border:1px solid #888;padding:2px 6px;vertical-align:top}\ntd.n{text-align:right}\n.s{font-size:smaller}\n'
+         '</style>\n</head>\n<body>\n<h1>%s</h1>\n%s<p>Source: <a href="https://openalex.org/">OpenAlex</a>, <a href="https://www.scimagojr.com/">SCImago</a> (SJR). Updated %s.</p>\n<p>Criteria:</p>\n<ul>\n%s</ul>\n'
          % (e(TITLE), e(TITLE), "" if cfg["title"] or not uni else "<p>%s</p>\n" % e(uni), today.strftime("%d %b %Y"),
             "".join("<li>%s</li>\n" % e(c) for c in crit))]
-    o.append('<h2>Summary</h2>\n<table>\n<tr><th>Name</th><th>Years</th><th>ORCID</th><th>Publications</th><th>Articles</th>'
+    o.append('<h2>Summary</h2>\n<table>\n<tr><th>Name</th><th>Years</th><th class="s">ORCID</th><th class="s">OpenAlex</th><th>Publications</th><th>Articles</th>'
              '<th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Citations</th><th>h-index</th><th>i10</th></tr>\n')
     sep = False
     if any(not a.get("found") for _, _, a, _ in info):
-        o.append('<tr><th colspan="12">Academic Staff</th></tr>\n')
+        o.append('<tr><th colspan="13">Academic Staff</th></tr>\n')
     for name, orcid, a, mine in info:
         if a.get("found") and not sep:
-            o.append('<tr><th colspan="12">Other Dept affiliates</th></tr>\n')
+            o.append('<tr><th colspan="13">Other Dept affiliates</th></tr>\n')
             sep = True
         m = [allw[k] for k in mine]
         s = a.get("summary_stats") or {}
@@ -484,13 +484,15 @@ def write(today, info, allw, cfg):
             oc += ("<br>" if oc else "") + "(no data found)"
         if a.get("by_name"):
             oc += "<br>(matched by name)"
+        aid = (a.get("id") or "").rsplit("/", 1)[-1]
+        oa = '<a href="https://openalex.org/%s">%s</a>' % (e(aid), e(aid)) if aid else ""
         y0, y1 = a.get("years", (0, 9999))
         yr = "" if (y0, y1) == (0, 9999) else str(y0) if y0 == y1 else "%s–%s" % (y0 or "", "" if y1 == 9999 else y1)
-        o.append('<tr><td>%s</td><td>%s</td><td>%s</td>%s</tr>\n' % (
-            e(name), yr, oc, "".join(num(v) for v in [str(len(m)), sum(w["kind"] == "Article" for w in m)]
+        o.append('<tr><td>%s</td><td>%s</td><td class="s">%s</td><td class="s">%s</td>%s</tr>\n' % (
+            e(name), yr, oc, oa, "".join(num(v) for v in [str(len(m)), sum(w["kind"] == "Article" for w in m)]
             + [sum(w["q"] == q for w in m) for q in Q]
             + [sum(w["cited_by_count"] for w in m), hindex(m) if m else "", sum((w["cited_by_count"] or 0) >= 10 for w in m)])))
-    o.append('<tr><th>Department Total</th><td></td><td></td>%s<td></td><td></td></tr>\n</table>\n' % "".join(
+    o.append('<tr><th>Department Total</th><td></td><td></td><td></td>%s<td></td><td></td></tr>\n</table>\n' % "".join(
         num(v) for v in [len(W), sum(w["kind"] == "Article" for w in W)] + [sum(w["q"] == q for w in W) for q in Q]
         + [sum(w["cited_by_count"] for w in W)]))
     cites = {}
