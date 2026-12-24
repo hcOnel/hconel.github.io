@@ -20,9 +20,10 @@ th, td { border: 1px solid black; padding: 3px 8px; text-align: left; }
 <p>Accessing your ATÜ grades requires signing in with your ATÜ student account (eg. #########@ogr.atu.edu.tr).
 Signing in is secure and uses the Google infrastructure.</p>
 
+<p>Official grades are those in <a href="https://obs.atu.edu.tr/" target="_blank">ÖBS</a>, and may differ due to weighting or other adjustments.</p>
+
 <p id="who"></p>
 <div id="signin"></div>
-<p>Official grades are those in <a href="https://obs.atu.edu.tr/" target="_blank">ÖBS</a>, and may differ due to weighting or other adjustments.</p>
 
 <form id="form" style="display:none" onsubmit="return false;">
 <p>
@@ -127,9 +128,14 @@ function chartHtml(c) {
     svg += '<rect x="' + x + '" y="' + yy + '" width="' + bw + '" height="' + h + '" fill="' + (isMe ? 'black' : '#bbb') + '">' +
            '<title>Rank ' + (i + 1) + ': ' + fmt(v) + '</title></rect>';
   }
+  var ticks = '', every = N > 50 ? 10 : 5;
+  for (var t = 5; t <= N; t += 5) {
+    var tx = L + (t - 1) * step + bw / 2;
+    ticks += '<line x1="' + tx + '" x2="' + tx + '" y1="' + y(bottom) + '" y2="' + (y(bottom) + 4) + '" stroke="black"/>';
+    if (t % every === 0) ticks += '<text x="' + tx + '" y="' + (H - 18) + '" text-anchor="middle">' + t + '</text>';
+  }
   svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(bottom) + '" y2="' + y(bottom) + '" stroke="black"/>' +
-         '<text x="' + L + '" y="' + (H - 18) + '">1</text>' +
-         '<text x="' + (W - R) + '" y="' + (H - 18) + '" text-anchor="end">' + N + '</text>' +
+         ticks +
          '<text x="' + (L + pw / 2) + '" y="' + (H - 4) + '" text-anchor="middle">Rank</text></svg>';
   var avg = c.values.reduce(function (a, b) { return a + b; }, 0) / n;
   return '<h3>' + esc(c.label) + '</h3>' +
