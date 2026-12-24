@@ -120,6 +120,10 @@ function chartHtml(c) {
     svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '" stroke="#ddd"/>' +
            '<text x="' + (L - 5) + '" y="' + (gy + 4) + '" text-anchor="end">' + fmt(gv) + '</text>';
   }
+  for (var q = 5; q <= N; q += 5) {
+    var qx = L + (q - 1) * step + bw / 2;
+    svg += '<line x1="' + qx + '" x2="' + qx + '" y1="' + T + '" y2="' + y(bottom) + '" stroke="#ddd"/>';
+  }
   var placed = false;
   for (var i = 0; i < n; i++) {
     var v = c.values[i], isMe = !placed && v === c.mine;
