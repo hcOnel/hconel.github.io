@@ -109,7 +109,7 @@ function Axes(id, ylim, ylabel, minor) {
   cv.width = W * dpr; cv.height = H * dpr;
   var c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  var L = 55, R = 52, T = 22, B = 26, pw = W - L - R, ph = H - T - B;
+  var L = 55, R = 70, T = 22, B = 26, pw = W - L - R, ph = H - T - B;
   var ax = {
     c: c,
     X: function (x) { return L + (x - XL[0]) / (XL[1] - XL[0]) * pw; },
