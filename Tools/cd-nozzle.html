@@ -279,7 +279,7 @@ function flowplot() {
   c3.fillStyle = '#000'; c3.font = 'italic 13px serif'; c3.textAlign = 'left'; c3.textBaseline = 'bottom';
   c3.fillText('Pb/P0', tx - 12, a3x.Y(1) - 0);
   c3.font = '13px serif'; c3.textBaseline = 'middle';
-  c3.fillText(fmt(pbpc), tx + 10, Math.min(Math.max(ty, a3x.Y(1) + 14), a3x.Y(0) + 4));
+  c3.fillText(pbpc.toPrecision(4), tx + 10, Math.min(Math.max(ty, a3x.Y(1) + 14), a3x.Y(0) + 4));
   P = a3x;
 
   document.getElementById('state').textContent = state;
