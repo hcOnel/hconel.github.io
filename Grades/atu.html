@@ -13,11 +13,12 @@ th, td { border: 1px solid black; padding: 3px 8px; text-align: left; }
 </head>
 <body>
 
+<hr>
+
 <h2>ATÜ Grades</h2>
 
-<p>
-To view your grades, sign in with your ATÜ student account ##@ogr.atu.edu.tr (handled securely by Google.)
-</p>
+<p>Accessing your ATÜ grades requires signing in with your ATÜ student account (eg. #########@ogr.atu.edu.tr).
+Signing in is secure and uses the Google infrastructure.</p>
 
 <p id="who"></p>
 <div id="signin"></div>
@@ -105,12 +106,12 @@ function fillCourses() {
 
 function chartHtml(c) {
   var W = 520, H = 220, L = 34, R = 8, T = 10, B = 34;
-  var pw = W - L - R, ph = H - T - B, n = c.values.length;
+  var pw = W - L - R, ph = H - T - B, n = c.values.length, N = Math.max(c.total || 0, n);
   var maxV = Math.max.apply(null, c.values), minV = Math.min.apply(null, c.values);
   var top = (maxV <= 100 && maxV > 10) ? 100 : (Math.ceil(maxV / 10) * 10 || 1);
   var bottom = Math.min(0, Math.floor(minV / 10) * 10);
   function y(v) { return T + ph - (v - bottom) / (top - bottom) * ph; }
-  var step = pw / n, gap = Math.min(2, step * 0.25), bw = Math.max(step - gap, 0.5);
+  var step = pw / N, gap = Math.min(2, step * 0.25), bw = Math.max(step - gap, 0.5);
   var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:520px" font-family="Times New Roman, serif" font-size="13">';
   for (var g = 0; g <= 4; g++) {
     var gv = bottom + (top - bottom) * g / 4, gy = y(gv);
@@ -127,7 +128,7 @@ function chartHtml(c) {
   }
   svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(bottom) + '" y2="' + y(bottom) + '" stroke="black"/>' +
          '<text x="' + L + '" y="' + (H - 18) + '">1</text>' +
-         '<text x="' + (W - R) + '" y="' + (H - 18) + '" text-anchor="end">' + n + '</text>' +
+         '<text x="' + (W - R) + '" y="' + (H - 18) + '" text-anchor="end">' + N + '</text>' +
          '<text x="' + (L + pw / 2) + '" y="' + (H - 4) + '" text-anchor="middle">Rank</text></svg>';
   var avg = c.values.reduce(function (a, b) { return a + b; }, 0) / n;
   return '<h3>' + esc(c.label) + '</h3>' +
@@ -164,10 +165,7 @@ window.onload = function () {
 };
 </script>
 
-<p>
-Grades shown here are for information only.
-Official grades are those in <a href="https://obs.atu.edu.tr/" target="blank">ÖBS</a>, and may differ due to weighting or other adjustments.
-</p>
+<hr>
 
 </body>
 </html>
