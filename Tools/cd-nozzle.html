@@ -12,8 +12,11 @@
   #ctl { margin-left: 1em; }
   #ctl td { padding: 3px 6px; }
   #ctl input[type=range] { width: 200px; }
-  #ctl button { width: 11em; margin: 3px 0; }
+  #ctl button { width: 12em; margin: 3px 0; }
   #state { font-weight: bold; }
+  #more canvas { display: inline-block; width: 640px; max-width: 100%; }
+  #more input { width: 6em; font: inherit; }
+  #more td { padding: 3px 6px; }
   small { color: #444; }
   button { font: inherit; }
 </style>
@@ -39,6 +42,19 @@
 <button id="bS">Shock at exit</button><br>
 <button id="bD">Design</button>
 </p>
+<p><button id="bM">Show additional graphs</button></p>
+</div>
+
+<div id="more" hidden>
+<table>
+<tr><td><i>T<sub>0</sub></i></td><td><input type="number" id="t0" min="1" step="10" value="300"> K</td>
+<td><i>R</i></td><td><input type="number" id="rg" min="1" step="1" value="287"> J/(kg K)</td></tr>
+</table>
+<canvas id="c4" width="640" height="190"></canvas>
+<canvas id="c5" width="640" height="190"></canvas>
+<canvas id="c6" width="640" height="190"></canvas>
+<canvas id="c7" width="640" height="190"></canvas>
+<canvas id="c8" width="640" height="190"></canvas>
 </div>
 
 <hr>
@@ -47,7 +63,7 @@
 Minor modifications to variable names to match the textbook (Anderson), H.C.Onel, 3/10/24</small></p>
 
 <script>
-var flow = { g: 1.4, xmax: 10, aeat: 3, pbpc: 1 };
+var flow = { g: 1.4, xmax: 10, aeat: 3, pbpc: 1, T0: 300, R: 287 };
 var XL = [-3, 12];
 
 function aas(m, g) { return 1 / m * Math.pow(2 / (g + 1) * (1 + (g - 1) / 2 * m * m), (g + 1) / 2 / (g - 1)); }
@@ -167,6 +183,30 @@ function curve(ax, xs, ys, color, w, dash) {
 
 function fmt(v) { return String(+v.toPrecision(4)); }
 
+function plot(id, x, y, ymax, label) {
+  var ax = Axes(id, [0, ymax], label, true);
+  curve(ax, x, y, '#00f', 1.3);
+  ax.finish();
+}
+
+function moreplots(x, m) {
+  var g = flow.g, a0 = Math.sqrt(g * flow.R * flow.T0), as = a0 * Math.sqrt(2 / (g + 1));
+  var V = [], a = [], ast = [], ms = [], ar = [], armax = 0;
+  for (var i = 0; i < x.length; i++) {
+    a[i] = a0 / Math.sqrt(1 + (g - 1) / 2 * m[i] * m[i]);
+    V[i] = m[i] * a[i];
+    ast[i] = as;
+    ms[i] = V[i] / as;
+    ar[i] = aas(m[i], g);
+    if (isFinite(ar[i])) armax = Math.max(armax, ar[i]);
+  }
+  plot('c4', x, V, a0 * Math.sqrt(2 / (g - 1)), 'V (m/s)');
+  plot('c5', x, a, a0 * 1.1, 'a (m/s)');
+  plot('c6', x, ast, a0 * 1.1, 'a* (m/s)');
+  plot('c7', x, ms, Math.sqrt((g + 1) / (g - 1)), 'M*');
+  plot('c8', x, ar, Math.max(3, armax * 1.1), 'A/A*');
+}
+
 function flowplot() {
   var g = flow.g, aeat = flow.aeat, xmax = flow.xmax, pbpc = flow.pbpc;
   var x = [], y = [], i, n;
@@ -282,6 +322,8 @@ function flowplot() {
   c3.fillText(pbpc.toPrecision(4), tx + 10, Math.min(Math.max(ty, a3x.Y(1) + 14), a3x.Y(0) + 4));
   P = a3x;
 
+  if (!more.hidden) moreplots(x, m);
+
   document.getElementById('state').textContent = state;
   document.getElementById('aeV').textContent = fmt(flow.aeat);
   document.getElementById('gaV').textContent = fmt(flow.g);
@@ -289,6 +331,7 @@ function flowplot() {
   document.getElementById('ga').value = flow.g;
 }
 
+var more = document.getElementById('more');
 var P, cv3 = document.getElementById('c3'), drag = false;
 function setPb(v) { flow.pbpc = Math.min(1, Math.max(0.00001, v)); flowplot(); }
 function fromEvent(e) {
@@ -312,6 +355,13 @@ document.getElementById('ga').oninput = function () { flow.g = +this.value; flow
 document.getElementById('bD').onclick = function () { flow.pbpc = flow.pbpcD; flowplot(); };
 document.getElementById('bC').onclick = function () { flow.pbpc = flow.pbpcC; flowplot(); };
 document.getElementById('bS').onclick = function () { flow.pbpc = flow.pbpcS; flowplot(); };
+document.getElementById('bM').onclick = function () {
+  more.hidden = !more.hidden;
+  this.textContent = (more.hidden ? 'Show' : 'Hide') + ' additional graphs';
+  flowplot();
+};
+document.getElementById('t0').oninput = function () { if (+this.value > 0) { flow.T0 = +this.value; flowplot(); } };
+document.getElementById('rg').oninput = function () { if (+this.value > 0) { flow.R = +this.value; flowplot(); } };
 flowplot();
 </script>
 
