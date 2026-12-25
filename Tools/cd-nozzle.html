@@ -6,7 +6,7 @@
 <title>Converging-Diverging Nozzle</title>
 <style>
   #cols { display: flex; flex-wrap: wrap; align-items: flex-start; }
-  #plots, #more { flex: 1 1 340px; min-width: 0; max-width: 640px; }
+  #plots, #more { flex: 0 1 320px; min-width: 0; }
   canvas { display: block; width: 100%; height: 190px; }
   #c3 { touch-action: none; cursor: ns-resize; }
   #ctl span { display: inline-block; margin-right: 1.5em; }
@@ -188,22 +188,28 @@ function plot(id, x, y, ymax, label) {
   ax.finish();
 }
 
-function moreplots(x, m) {
+function moreplots(x, m, y) {
   var g = flow.g, a0 = Math.sqrt(g * flow.R * flow.T0), as = a0 * Math.sqrt(2 / (g + 1));
-  var V = [], a = [], ast = [], ms = [], ar = [], armax = 0;
+  var V = [], a = [], ast = [], ms = [], ar = [];
   for (var i = 0; i < x.length; i++) {
     a[i] = a0 / Math.sqrt(1 + (g - 1) / 2 * m[i] * m[i]);
     V[i] = m[i] * a[i];
     ast[i] = as;
     ms[i] = V[i] / as;
     ar[i] = aas(m[i], g);
-    if (isFinite(ar[i])) armax = Math.max(armax, ar[i]);
   }
   plot('c4', x, V, a0 * Math.sqrt(2 / (g - 1)), 'V (m/s)');
   plot('c5', x, a, a0 * 1.1, 'a (m/s)');
   plot('c6', x, ast, a0 * 1.1, 'a* (m/s)');
   plot('c7', x, ms, Math.sqrt((g + 1) / (g - 1)), 'M*');
-  plot('c8', x, ar, Math.max(3, armax * 1.1), 'A/A*');
+  var ax = Axes('c8', [0, Math.max(3, flow.aeat * 1.5)], 'Area ratio', true, 20);
+  curve(ax, x, ar, '#00f', 1.3);
+  curve(ax, x, y, '#000', 1.3, [4, 4]);
+  ax.finish();
+  var c = ax.c;
+  c.font = 'italic 13px serif'; c.textAlign = 'left'; c.textBaseline = 'bottom';
+  c.fillStyle = '#00f'; c.fillText('A/A*', 60, 19);
+  c.fillStyle = '#000'; c.fillText('A/At (dashed)', 105, 19);
 }
 
 function flowplot() {
@@ -321,7 +327,7 @@ function flowplot() {
   c3.fillText(pbpc.toPrecision(4), tx + 10, Math.min(Math.max(ty, a3x.Y(1) + 14), a3x.Y(0) + 4));
   P = a3x;
 
-  if (!more.hidden) moreplots(x, m);
+  if (!more.hidden) moreplots(x, m, y);
 
   document.getElementById('state').textContent = state;
   document.getElementById('aeV').textContent = fmt(flow.aeat);
