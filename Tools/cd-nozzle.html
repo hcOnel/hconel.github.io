@@ -5,18 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Converging-Diverging Nozzle</title>
 <style>
-  #plots, #ctl { display: inline-block; vertical-align: bottom; }
-  #plots { width: 640px; max-width: 100%; }
-  canvas { display: block; width: 100%; height: auto; }
+  #cols { display: flex; flex-wrap: wrap; align-items: flex-start; }
+  #plots, #more { flex: 1 1 340px; min-width: 0; max-width: 640px; }
+  canvas { display: block; width: 100%; height: 190px; }
   #c3 { touch-action: none; cursor: ns-resize; }
-  #ctl { margin-left: 1em; }
-  #ctl td { padding: 3px 6px; }
+  #ctl span { display: inline-block; margin-right: 1.5em; }
+  #ctl span[hidden] { display: none; }
+  #ctl input { vertical-align: middle; }
   #ctl input[type=range] { width: 200px; }
-  #ctl button { width: 12em; margin: 3px 0; }
+  #ctl input[type=number] { width: 5em; font: inherit; }
+  #ctl b { display: inline-block; width: 3em; font-weight: normal; }
   #state { font-weight: bold; }
-  #more canvas { display: inline-block; width: 640px; max-width: 100%; }
-  #more input { width: 6em; font: inherit; }
-  #more td { padding: 3px 6px; }
   small { color: #444; }
   button { font: inherit; }
 </style>
@@ -27,34 +26,34 @@
 
 <p id="state"></p>
 
-<div id="plots">
-<canvas id="c3" width="640" height="190" tabindex="0"></canvas>
-<canvas id="c2" width="640" height="190"></canvas>
-<canvas id="c1" width="640" height="190"></canvas>
-</div>
 <div id="ctl">
-<table>
-<tr><td><i>A<sub>e</sub>/A<sub>t</sub></i></td><td><input type="range" id="ae" min="1.05" max="10" step="0.05"></td><td id="aeV"></td></tr>
-<tr><td><i>C<sub>p</sub>/C<sub>v</sub></i></td><td><input type="range" id="ga" min="1.2" max="1.7" step="0.01"></td><td id="gaV"></td></tr>
-</table>
 <p>
-<button id="bC">Subsonic choked</button><br>
-<button id="bS">Shock at exit</button><br>
-<button id="bD">Design</button>
+<span><i>A<sub>e</sub>/A<sub>t</sub></i> <input type="range" id="ae" min="1.05" max="10" step="0.05"> <b id="aeV"></b></span>
+<span><i>C<sub>p</sub>/C<sub>v</sub></i> <input type="range" id="ga" min="1.2" max="1.7" step="0.01"> <b id="gaV"></b></span>
+<span id="gas" hidden><i>T<sub>0</sub></i> <input type="number" id="t0" min="1" step="10" value="300"> K &nbsp;
+<i>R</i> <input type="number" id="rg" min="1" step="1" value="287"> J/(kg K)</span>
 </p>
-<p><button id="bM">Show additional graphs</button></p>
+<p>
+<button id="bC">Subsonic choked</button>
+<button id="bS">Shock at exit</button>
+<button id="bD">Design</button>
+<button id="bM">Show additional graphs</button>
+</p>
 </div>
 
+<div id="cols">
+<div id="plots">
+<canvas id="c3" tabindex="0"></canvas>
+<canvas id="c2"></canvas>
+<canvas id="c1"></canvas>
+</div>
 <div id="more" hidden>
-<table>
-<tr><td><i>T<sub>0</sub></i></td><td><input type="number" id="t0" min="1" step="10" value="300"> K</td>
-<td><i>R</i></td><td><input type="number" id="rg" min="1" step="1" value="287"> J/(kg K)</td></tr>
-</table>
-<canvas id="c4" width="640" height="190"></canvas>
-<canvas id="c5" width="640" height="190"></canvas>
-<canvas id="c6" width="640" height="190"></canvas>
-<canvas id="c7" width="640" height="190"></canvas>
-<canvas id="c8" width="640" height="190"></canvas>
+<canvas id="c4"></canvas>
+<canvas id="c5"></canvas>
+<canvas id="c6"></canvas>
+<canvas id="c7"></canvas>
+<canvas id="c8"></canvas>
+</div>
 </div>
 
 <hr>
@@ -119,13 +118,13 @@ function niceStep(range, n) {
   return (s < 1.5 ? 1 : s < 3 ? 2 : s < 7 ? 5 : 10) * p;
 }
 
-function Axes(id, ylim, ylabel, minor) {
+function Axes(id, ylim, ylabel, minor, right) {
   var cv = document.getElementById(id), dpr = window.devicePixelRatio || 1;
-  var W = 640, H = 190;
+  var W = cv.clientWidth, H = 190;
   cv.width = W * dpr; cv.height = H * dpr;
   var c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  var L = 55, R = 70, T = 22, B = 26, pw = W - L - R, ph = H - T - B;
+  var L = 55, R = right || 70, T = 22, B = 26, pw = W - L - R, ph = H - T - B;
   var ax = {
     c: c,
     X: function (x) { return L + (x - XL[0]) / (XL[1] - XL[0]) * pw; },
@@ -184,7 +183,7 @@ function curve(ax, xs, ys, color, w, dash) {
 function fmt(v) { return String(+v.toPrecision(4)); }
 
 function plot(id, x, y, ymax, label) {
-  var ax = Axes(id, [0, ymax], label, true);
+  var ax = Axes(id, [0, ymax], label, true, 20);
   curve(ax, x, y, '#00f', 1.3);
   ax.finish();
 }
@@ -335,8 +334,8 @@ var more = document.getElementById('more');
 var P, cv3 = document.getElementById('c3'), drag = false;
 function setPb(v) { flow.pbpc = Math.min(1, Math.max(0.00001, v)); flowplot(); }
 function fromEvent(e) {
-  var r = cv3.getBoundingClientRect(), k = 640 / r.width;
-  return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
+  var r = cv3.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 function yToPb(y) { return (P.Y(0) - y) / (P.Y(0) - P.Y(1)); }
 cv3.onpointerdown = function (e) {
@@ -357,11 +356,13 @@ document.getElementById('bC').onclick = function () { flow.pbpc = flow.pbpcC; fl
 document.getElementById('bS').onclick = function () { flow.pbpc = flow.pbpcS; flowplot(); };
 document.getElementById('bM').onclick = function () {
   more.hidden = !more.hidden;
+  document.getElementById('gas').hidden = more.hidden;
   this.textContent = (more.hidden ? 'Show' : 'Hide') + ' additional graphs';
   flowplot();
 };
 document.getElementById('t0').oninput = function () { if (+this.value > 0) { flow.T0 = +this.value; flowplot(); } };
 document.getElementById('rg').oninput = function () { if (+this.value > 0) { flow.R = +this.value; flowplot(); } };
+window.onresize = flowplot;
 flowplot();
 </script>
 
