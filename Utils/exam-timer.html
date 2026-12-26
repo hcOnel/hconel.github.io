@@ -11,6 +11,8 @@
   #setup td { padding: 5px 8px; }
   #setup b button { font-weight: bold; }
   #run { display: none; }
+  .si { display: none; }
+  body.simple #ctl label { display: none; }
   #top { width: 90vw; margin: 3vh 5vw 1vh; border-collapse: collapse; }
   #top .l { text-align: left; }
   #top .r { text-align: right; }
@@ -53,9 +55,11 @@
 <div id="setup">
 <h2>Exam timer</h2>
 <table>
-<tr><td>Announced start</td><td><select id="sh"></select> : <select id="sm"></select></td></tr>
-<tr><td>Duration</td><td><select id="dh"></select> h <select id="dm"></select> min</td></tr>
-<tr><td>No leave</td><td>first <input id="permit0" type="number" min="0" step="5" value="30" style="width:4em"> and last <input id="last0" type="number" min="0" step="1" value="5" style="width:4em"> min</td></tr>
+<tr><td>Type</td><td><label><input type="radio" name="mode" value="exam" checked> Exam</label> <label><input type="radio" name="mode" value="simple"> Simple countdown</label></td></tr>
+<tr class="ex"><td>Announced start</td><td><select id="sh"></select> : <select id="sm"></select></td></tr>
+<tr class="ex"><td>Duration</td><td><select id="dh"></select> h <select id="dm"></select> min</td></tr>
+<tr class="ex"><td>No leave</td><td>first <input id="permit0" type="number" min="0" step="5" value="30" style="width:4em"> and last <input id="last0" type="number" min="0" step="1" value="5" style="width:4em"> min</td></tr>
+<tr class="si"><td>Countdown</td><td><input id="ch" type="number" min="0" value="0" style="width:4em"> h <input id="cm" type="number" min="0" value="10" style="width:4em"> min <input id="cs" type="number" min="0" value="0" style="width:4em"> s</td></tr>
 <tr><td></td><td><button id="reset">Reset</button> <b><button id="go">Start</button></b></td></tr>
 </table>
 </div>
@@ -200,6 +204,7 @@ function wake() {
 }
 
 function show() {
+  document.body.classList.toggle("simple", !!S.simple);
   $("setup").style.display = "none";
   $("run").style.display = "block";
   $("late").value = S.late;
@@ -223,7 +228,24 @@ $("reset").onclick = function () {
   $("sm").value = d.getMinutes();
 };
 
+function mode() { return document.querySelector("input[name=mode]:checked").value; }
+Array.prototype.forEach.call(document.getElementsByName("mode"), function (r) {
+  r.onchange = function () {
+    var m = mode() == "simple";
+    Array.prototype.forEach.call(document.querySelectorAll(".ex"), function (x) { x.style.display = m ? "none" : ""; });
+    Array.prototype.forEach.call(document.querySelectorAll(".si"), function (x) { x.style.display = m ? "table-row" : "none"; });
+  };
+});
+
 $("go").onclick = function () {
+  if (mode() == "simple") {
+    var secs = num($("ch")) * 3600 + num($("cm")) * 60 + num($("cs"));
+    if (secs <= 0) return;
+    S = { start: Date.now(), dur: secs / 60, permit: 0, last: 0, late: 0, ext: [], simple: 1 };
+    save();
+    show();
+    return;
+  }
   var d = new Date();
   d.setHours(+$("sh").value, +$("sm").value, 0, 0);
   if (d.getTime() - Date.now() > 12 * 60 * MIN) d.setDate(d.getDate() - 1);
@@ -245,6 +267,12 @@ $("fs").onclick = function () {
   else document.documentElement.requestFullscreen();
 };
 $("back").onclick = function () {
+  if (S.simple) {
+    var t = Math.round(S.dur * 60);
+    $("ch").value = Math.floor(t / 3600);
+    $("cm").value = Math.floor(t / 60) % 60;
+    $("cs").value = t % 60;
+  }
   var d = new Date(S.start);
   $("sh").value = d.getHours();
   $("sm").value = d.getMinutes() - d.getMinutes() % 5;
