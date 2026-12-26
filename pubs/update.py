@@ -461,6 +461,12 @@ def write(today, info, allw, cfg):
     W = sorted(allw.values(), key=lambda w: (-(w.get("publication_year") or 0), (w["title"] or "").lower()))
     num = lambda v: '<td class="n">%s</td>' % (v if v else "")
     Q = ("Q1", "Q2", "Q3", "Q4")
+
+    def cnt(m):
+        art = [w for w in m if w["kind"] == "Article"]
+        conf = sum(w["kind"] == "Conference" for w in m)
+        return ([len(m), len(art)] + [sum(w["q"] == q for w in art) for q in Q]
+                + [sum(w["q"] not in Q for w in art), conf, len(m) - len(art) - conf])
     o = ['<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<base target="_blank">\n'
          '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>%s</title>\n<style>\n'
          'body{max-width:1280px;margin:auto;padding:8px}\ntable{border-collapse:collapse}\n'
@@ -468,14 +474,15 @@ def write(today, info, allw, cfg):
          '</style>\n</head>\n<body>\n<h1>%s</h1>\n%s<p>Source: <a href="https://openalex.org/">OpenAlex</a>, <a href="https://www.scimagojr.com/">SCImago</a> (SJR). Updated %s.</p>\n<p>Criteria:</p>\n<ul>\n%s</ul>\n'
          % (e(TITLE), e(TITLE), "" if cfg["title"] or not uni else "<p>%s</p>\n" % e(uni), today.strftime("%d %b %Y"),
             "".join("<li>%s</li>\n" % e(c) for c in crit))]
-    o.append('<h2>Summary</h2>\n<table>\n<tr><th>Name</th><th>Years</th><th>Profiles</th><th>Publications</th><th>Articles</th>'
-             '<th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Citations</th><th>h-index</th><th>i10</th></tr>\n')
+    o.append('<h2>Summary</h2>\n<table>\n<tr><th>Name</th><th>Years</th><th>Profiles</th><th>Total</th><th>Journal articles</th>'
+             '<th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>No quartile</th><th>Conference</th><th>Other</th>'
+             '<th>Citations</th><th>h-index</th><th>i10</th></tr>\n')
     sep = False
     if any(not a.get("found") for _, _, a, _ in info):
-        o.append('<tr><th colspan="12">Academic Staff</th></tr>\n')
+        o.append('<tr><th colspan="15">Academic Staff</th></tr>\n')
     for name, orcid, a, mine in info:
         if a.get("found") and not sep:
-            o.append('<tr><th colspan="12">Other Dept affiliates</th></tr>\n')
+            o.append('<tr><th colspan="15">Other Dept affiliates</th></tr>\n')
             sep = True
         m = [allw[k] for k in mine]
         s = a.get("summary_stats") or {}
@@ -490,24 +497,22 @@ def write(today, info, allw, cfg):
         y0, y1 = a.get("years", (0, 9999))
         yr = "" if (y0, y1) == (0, 9999) else str(y0) if y0 == y1 else "%s–%s" % (y0 or "", "" if y1 == 9999 else y1)
         o.append('<tr><td>%s</td><td>%s</td><td class="s">%s</td>%s</tr>\n' % (
-            e(name), yr, pr, "".join(num(v) for v in [str(len(m)), sum(w["kind"] == "Article" for w in m)]
-            + [sum(w["q"] == q for w in m) for q in Q]
+            e(name), yr, pr, "".join(num(v) for v in cnt(m)
             + [sum(w["cited_by_count"] for w in m), hindex(m) if m else "", sum((w["cited_by_count"] or 0) >= 10 for w in m)])))
     o.append('<tr><th>Department Total</th><td></td><td></td>%s<td></td><td></td></tr>\n</table>\n' % "".join(
-        num(v) for v in [len(W), sum(w["kind"] == "Article" for w in W)] + [sum(w["q"] == q for w in W) for q in Q]
+        num(v) for v in cnt(W)
         + [sum(w["cited_by_count"] for w in W)]))
     cites = {}
     for w in W:
         for c in w.get("counts_by_year") or []:
             cites[c["year"]] = cites.get(c["year"], 0) + c["cited_by_count"]
     ys = sorted({w.get("publication_year") for w in W if w.get("publication_year")} | set(cites), reverse=True)
-    o.append('<h2>By year</h2>\n<table>\n<tr><th>Year</th><th>Publications</th><th>Articles</th>'
-             '<th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Conference</th><th>Citations received</th></tr>\n')
+    o.append('<h2>By year</h2>\n<table>\n<tr><th>Year</th><th>Total</th><th>Journal articles</th>'
+             '<th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>No quartile</th><th>Conference</th><th>Other</th><th>Citations received</th></tr>\n')
     for y in ys:
         m = [w for w in W if w.get("publication_year") == y]
         o.append("<tr><td>%d</td>%s</tr>\n" % (y, "".join(num(v) for v in
-                 [len(m), sum(w["kind"] == "Article" for w in m)] + [sum(w["q"] == q for w in m) for q in Q]
-                 + [sum(w["kind"] == "Conference" for w in m), cites.get(y, 0)])))
+                 cnt(m) + [cites.get(y, 0)])))
     o.append("</table>\n")
     arts = [w for w in W if w["kind"] == "Article"]
     o.append('<h2>Articles by quartile</h2>\n<table>\n<tr><th>Quartile</th><th>Articles</th><th>Citations</th></tr>\n')
